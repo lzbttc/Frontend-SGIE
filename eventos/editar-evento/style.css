@@ -4212,3 +4212,24 @@ svg {
   margin: 0;
   text-align: center;
 }
+
+/* Título, descrição e programação longos devem caber na prévia e nos campos. */
+.editar-evento__real-input,
+.editar-evento__real-select,
+.editar-evento__real-textarea {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+.editar-evento__real-textarea { height: auto !important; white-space: pre-wrap !important; }
+[id*="prev"], [id*="preview"], [id*="codigo"],
+.editar-evento__title, .editar-evento__text,
+.editar-evento__descricao-do-evento {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}

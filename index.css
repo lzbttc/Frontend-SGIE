@@ -110,3 +110,12 @@
     .filter-select, .filters .btn { flex: 1 1 45%; }
     .tabs { gap: 4px 20px; padding: 0 16px; }
 }
+
+/* Dados vindos da API podem ser extensos; permita que cartões encolham e quebrem linhas. */
+.ev-card, .ev-body, .ev-meta, .ev-meta li { min-width: 0; }
+.ev-title, .ev-desc, .ev-meta li, .pill { overflow-wrap: anywhere; word-break: break-word; }
+.ev-desc { -webkit-line-clamp: unset; overflow: visible; }
+.ev-meta li { align-items: flex-start; white-space: normal; }
+.ev-actions { flex-wrap: wrap; }
+.ev-actions .btn { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.ev-row { flex-wrap: wrap; align-items: flex-start; }

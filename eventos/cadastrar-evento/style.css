@@ -5064,6 +5064,39 @@ svg {
   transform: translateY(0);
 }
 
+/* Conteúdo variável de eventos não deve ultrapassar os campos ou a prévia. */
+.cadastrar-evento__textarea,
+.cadastrar-evento__textarea-2 {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 116px !important;
+}
+.cadastrar-evento__real-textarea {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 90px !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: pre-wrap !important;
+}
+#preview-nome,
+#preview-descricao {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+}
+.cadastrar-evento__container-92,
+.cadastrar-evento__card-body,
+.cadastrar-evento__heading-4-2 {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
 /* Garante o estilo da navbar e footer global */
 .navbar {
   width: 100%;
