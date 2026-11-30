@@ -114,7 +114,14 @@
 /* Dados vindos da API podem ser extensos; permita que cartões encolham e quebrem linhas. */
 .ev-card, .ev-body, .ev-meta, .ev-meta li { min-width: 0; }
 .ev-title, .ev-desc, .ev-meta li, .pill { overflow-wrap: anywhere; word-break: break-word; }
-.ev-desc { -webkit-line-clamp: unset; overflow: visible; }
+.ev-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    min-height: 0;
+    max-height: calc(1.6em * 3);
+}
 .ev-meta li { align-items: flex-start; white-space: normal; }
 .ev-actions { flex-wrap: wrap; }
 .ev-actions .btn { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
