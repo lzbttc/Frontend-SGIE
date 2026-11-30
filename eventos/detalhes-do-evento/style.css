@@ -4202,3 +4202,24 @@ svg {
   height: auto !important;
   min-height: 188px !important;
 }
+
+/* Texto de eventos e equipe é dinâmico; evitar largura mínima/altura fixa e cortes. */
+.detalhes-do-evento__main,
+.detalhes-do-evento__section-card,
+.detalhes-do-evento__container-62,
+.detalhes-do-evento__container-66,
+.detalhes-do-evento__container-70,
+.detalhes-do-evento__container-78 { min-width: 0 !important; max-width: 100% !important; }
+.detalhes-do-evento__main p,
+.detalhes-do-evento__main li,
+.detalhes-do-evento__main span,
+.detalhes-do-evento__main h1,
+.detalhes-do-evento__main h2,
+.detalhes-do-evento__main h3 {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
