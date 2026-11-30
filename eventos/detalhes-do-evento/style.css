@@ -4223,3 +4223,50 @@ svg {
   overflow-wrap: anywhere !important;
   word-break: break-word !important;
 }
+
+/* A descrição cresce com o conteúdo para não invadir Público-alvo. */
+.detalhes-do-evento__section-card-sobre-o-evento,
+.detalhes-do-evento__container-16,
+.detalhes-do-evento__container-17,
+.detalhes-do-evento__o-simposio-internacional-de-inteligencia-artific,
+.detalhes-do-evento__publico-alvo {
+  height: auto !important;
+  min-height: 0 !important;
+  flex: 0 0 auto !important;
+}
+#detalhe-descricao {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  white-space: pre-line !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+.detalhes-do-evento__publico-alvo { padding-block: 16px !important; }
+
+/* Timeline dinâmica: itens seguem o fluxo vertical e permanecem no card. */
+.detalhes-do-evento__section-card-programacao-geral-do-evento,
+.detalhes-do-evento__timeline-visual-sgie,
+.detalhes-do-evento__item-1 {
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+}
+.detalhes-do-evento__timeline-visual-sgie {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  gap: 12px !important;
+  padding: 16px 0 !important;
+  box-sizing: border-box !important;
+}
+.detalhes-do-evento__timeline-visual-sgie > * {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: pre-wrap !important;
+}
