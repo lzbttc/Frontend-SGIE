@@ -4,47 +4,23 @@ let eventoSelecionadoId = null;
 const STATUS_CONFIG_PARTICIPANTE = {
     confirmada: {
         texto: 'Confirmada',
-        artigoClass: 'consulta-de-participantes__article-item-1-confirmada',
-        badgeClass: 'consulta-de-participantes__background-7',
-        badgeTextoClass: 'consulta-de-participantes__text-21',
-        badgeIcon: `
-            <svg viewBox="0 0 13.333 13.333" xmlns="http://www.w3.org/2000/svg" fill="none" class="consulta-de-participantes__icon-12" role="img">
-              <path d="M5.733 9.733 L10.433 5.033 L9.5 4.1 L5.733 7.867 L3.833 5.967 L2.9 6.9 L5.733 9.733 Z" fill="rgb(6, 95, 70)" />
-            </svg>
-        `
+        badgeClass: 'badge-success',
+        icon: 'ic-check'
     },
     pendente_pagamento: {
         texto: 'Pendente de Pagamento',
-        artigoClass: 'consulta-de-participantes__article-item-4-pendente',
-        badgeClass: 'consulta-de-participantes__background-11',
-        badgeTextoClass: 'consulta-de-participantes__text-41',
-        badgeIcon: `
-            <svg viewBox="0 0 13.333 13.333" xmlns="http://www.w3.org/2000/svg" fill="none" class="consulta-de-participantes__icon-17" role="img">
-              <path d="M6.667 0 C2.987 0 0 2.987 0 6.667 C0 10.347 2.987 13.333 6.667 13.333 C10.347 13.333 13.333 10.347 13.333 6.667 C13.333 2.987 10.347 0 6.667 0 Z M7 3.333 L6 3.333 L6 7.333 L9.5 9.433 L10 8.6 L7 6.833 Z" fill="rgb(133, 83, 0)" />
-            </svg>
-        `
+        badgeClass: 'badge-warning',
+        icon: 'ic-clock'
     },
     lista_espera: {
         texto: 'Lista de Espera',
-        artigoClass: 'consulta-de-participantes__article-item-5-lista-de-espera',
-        badgeClass: 'consulta-de-participantes__background-13',
-        badgeTextoClass: 'consulta-de-participantes__text-51',
-        badgeIcon: `
-            <svg viewBox="0 0 10.667 13.333" xmlns="http://www.w3.org/2000/svg" fill="none" class="consulta-de-participantes__icon-20" role="img">
-              <path d="M2.667 12 L8 12 L8 10 C8 9.267 7.733 8.64 7.213 8.12 C6.693 7.6 6.067 7.333 5.333 7.333 C4.6 7.333 3.973 7.6 3.453 8.12 C2.933 8.64 2.667 9.267 2.667 10 Z" fill="rgb(0, 109, 65)" />
-            </svg>
-        `
+        badgeClass: 'badge-info',
+        icon: 'ic-info'
     },
     cancelada: {
         texto: 'Cancelada',
-        artigoClass: 'consulta-de-participantes__article-item-6-cancelada',
-        badgeClass: 'consulta-de-participantes__background-15',
-        badgeTextoClass: 'consulta-de-participantes__text-61',
-        badgeIcon: `
-            <svg viewBox="0 0 13.333 13.333" xmlns="http://www.w3.org/2000/svg" fill="none" class="consulta-de-participantes__icon-22" role="img">
-              <path d="M4.267 10 L6.667 7.6 L9.067 10 L10 9.067 L7.6 6.667 L10 4.267 L9.067 3.333 L6.667 5.733 L4.267 3.333 L3.333 4.267 L5.733 6.667 L3.333 9.067 Z" fill="rgb(186, 26, 26)" />
-            </svg>
-        `
+        badgeClass: 'badge-neutral',
+        icon: 'ic-x'
     }
 };
 
@@ -60,6 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectEvento) {
         selectEvento.addEventListener('change', (e) => {
             eventoSelecionadoId = e.target.value || null;
+            if (eventoSelecionadoId) {
+                history.replaceState(null, '', `?evento=${encodeURIComponent(eventoSelecionadoId)}`);
+            }
+            if (window.SGIE_EVENTO_TABS) window.SGIE_EVENTO_TABS.atualizar(eventoSelecionadoId || '');
             carregarParticipantes();
         });
     }
@@ -114,16 +94,42 @@ async function carregarMeusEventos() {
 
         const eventos = await response.json();
         if (eventos.length === 0) {
-            select.innerHTML = '<option value="">Nenhum evento encontrado</option>';
-            const semEv = document.getElementById('sem-participantes');
-            if (semEv) {
-                semEv.style.display = 'block';
-                semEv.innerHTML = `
-                    <h3 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Nenhum Evento Encontrado</h3>
-                    <p style="font-size: 14px; color: #64748b; margin: 0;">Você ainda não possui eventos cadastrados para visualizar participantes.</p>
-                `;
-            }
+            sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
+                mensagem: 'Você não possui eventos sob sua gestão para consulta de participantes.',
+                tipo: 'warning'
+            }));
+            window.location.href = resolveAppUrl('index.html');
             return;
+        }
+
+        // Se veio evento na URL mas não está na lista de meus eventos, valida permissão
+        if (eventoDaUrl && !eventos.some(ev => String(ev.id) === String(eventoDaUrl))) {
+            try {
+                const respSingle = await apiFetch(`/eventos/${eventoDaUrl}/`);
+                if (respSingle.ok) {
+                    const evData = await respSingle.json();
+                    const user = typeof window.SGIE_ROLES?.getUsuarioLogado === 'function' ? window.SGIE_ROLES.getUsuarioLogado() : getUser();
+                    const podeGerenciar = typeof window.SGIE_ROLES?.podeGerenciarEvento === 'function'
+                        ? window.SGIE_ROLES.podeGerenciarEvento(evData, user)
+                        : Boolean(user && evData.usuario_representante && String(user.id) === String(evData.usuario_representante));
+                    if (!podeGerenciar) {
+                        sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
+                            mensagem: 'Você não possui permissão para consultar os participantes deste evento.',
+                            tipo: 'danger'
+                        }));
+                        window.location.href = resolveAppUrl('index.html');
+                        return;
+                    }
+                    eventos.push(evData);
+                } else {
+                    sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
+                        mensagem: 'Evento não encontrado ou acesso não autorizado.',
+                        tipo: 'danger'
+                    }));
+                    window.location.href = resolveAppUrl('index.html');
+                    return;
+                }
+            } catch { /* continua */ }
         }
 
         select.innerHTML = '<option value="">Selecione um evento...</option>';
@@ -148,11 +154,12 @@ async function carregarMeusEventos() {
             if (semEv) {
                 semEv.style.display = 'block';
                 semEv.innerHTML = `
-                    <h3 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Selecione um Evento</h3>
-                    <p style="font-size: 14px; color: #64748b; margin: 0;">Selecione um dos seus eventos no filtro acima para visualizar a lista de inscritos.</p>
+                    <h3 class="empty-title">Selecione um Evento</h3>
+                    <p class="empty-text">Selecione um dos seus eventos no filtro acima para visualizar a lista de inscritos.</p>
                 `;
             }
         }
+        if (window.SGIE_EVENTO_TABS && select.value) window.SGIE_EVENTO_TABS.atualizar(select.value);
     } catch (error) {
         showAlert('mensagem-alerta', 'Erro de conexão com o servidor do SGIE.', 'danger');
     }
@@ -172,13 +179,13 @@ async function carregarParticipantes() {
             const semEventosCadastrados = selectEvento && selectEvento.options.length <= 1 && selectEvento.value === '' && selectEvento.options[0]?.text.includes('Nenhum evento');
             if (semEventosCadastrados) {
                 vazio.innerHTML = `
-                    <h3 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Nenhum Evento Encontrado</h3>
-                    <p style="font-size: 14px; color: #64748b; margin: 0;">Você ainda não possui eventos cadastrados para visualizar participantes.</p>
+                    <h3 class="empty-title">Nenhum Evento Encontrado</h3>
+                    <p class="empty-text">Você ainda não possui eventos cadastrados para visualizar participantes.</p>
                 `;
             } else {
                 vazio.innerHTML = `
-                    <h3 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Selecione um Evento</h3>
-                    <p style="font-size: 14px; color: #64748b; margin: 0;">Selecione um dos seus eventos no filtro acima para visualizar a lista de inscritos.</p>
+                    <h3 class="empty-title">Selecione um Evento</h3>
+                    <p class="empty-text">Selecione um dos seus eventos no filtro acima para visualizar a lista de inscritos.</p>
                 `;
             }
         }
@@ -192,6 +199,7 @@ async function carregarParticipantes() {
     if (lista) lista.style.display = 'none';
 
     const params = new URLSearchParams();
+    params.append('evento_id', eventoSelecionadoId);
     const busca = document.getElementById('filtro-busca') ? document.getElementById('filtro-busca').value.trim() : '';
     const statusFiltro = document.getElementById('filtro-status') ? document.getElementById('filtro-status').value : '';
 
@@ -228,8 +236,8 @@ async function carregarParticipantes() {
                 if (vazio) {
                     vazio.style.display = 'block';
                     vazio.innerHTML = `
-                        <h3 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Nenhum participante encontrado</h3>
-                        <p style="font-size: 14px; color: #64748b; margin: 0;">${busca || statusFiltro ? 'Tente ajustar os filtros informados.' : 'Quando alguém se inscrever neste evento, a inscrição aparecerá aqui.'}</p>
+                        <h3 class="empty-title">Nenhum participante encontrado</h3>
+                        <p class="empty-text">${busca || statusFiltro ? 'Tente ajustar os filtros informados.' : 'Quando alguém se inscrever neste evento, a inscrição aparecerá aqui.'}</p>
                     `;
                 }
                 if (lista) lista.style.display = 'none';
@@ -275,6 +283,20 @@ function atualizarContadoresParticipantes(participantes) {
     if (elCanc) elCanc.textContent = counts.cancelada;
 }
 
+function verificarPresencaRegistrada(p) {
+    if (p.presenca_registrada) return true;
+    if (p.dados_adicionais) {
+        let dados = p.dados_adicionais;
+        if (typeof dados === 'string') {
+            try { dados = JSON.parse(dados); } catch {}
+        }
+        if (typeof dados === 'object' && dados !== null) {
+            return Boolean(dados.presenca_registrada || dados.credenciado);
+        }
+    }
+    return false;
+}
+
 function renderizarParticipantes(participantes) {
     const lista = document.getElementById('lista-participantes');
     if (!lista) return;
@@ -282,26 +304,16 @@ function renderizarParticipantes(participantes) {
     lista.innerHTML = '';
 
     participantes.forEach(p => {
+        const presencaConfirmada = verificarPresencaRegistrada(p);
         const cfg = STATUS_CONFIG_PARTICIPANTE[p.status] || {
             texto: p.status_display || p.status,
-            artigoClass: 'consulta-de-participantes__article-item-1-confirmada',
-            badgeClass: 'consulta-de-participantes__background-7',
-            badgeTextoClass: 'consulta-de-participantes__text-21',
-            badgeIcon: ''
+            badgeClass: 'badge-neutral',
+            icon: 'ic-info'
         };
 
         const card = document.createElement('div');
-        card.className = cfg.artigoClass;
-        card.style.display = 'flex';
-        card.style.justifyContent = 'space-between';
-        card.style.alignItems = 'center';
+        card.className = 'item';
         card.style.flexWrap = 'wrap';
-        card.style.gap = '16px';
-        card.style.padding = '18px 24px';
-        card.style.borderRadius = '14px';
-        card.style.background = '#ffffff';
-        card.style.border = '1px solid #e2e8f0';
-        card.style.marginBottom = '12px';
 
         const nome = p.participante_nome || p.participante_email || 'Participante';
         const partes = nome.trim().split(/\s+/);
@@ -313,41 +325,31 @@ function renderizarParticipantes(participantes) {
         const dataFmt = formatarDataHora(p.data_inscricao);
         const comprovanteUrl = p.comprovante ? obterUrlComprovanteSegura(p.comprovante) : null;
 
+        const badgePresenca = presencaConfirmada
+            ? `<span class="badge badge-success" style="font-size: 11px;"><i class="ic ic-check"></i>Credenciado</span>`
+            : '';
+
         card.innerHTML = `
-            <div style="display: flex; align-items: center; gap: 16px; flex: 1 1 360px;">
-                <div style="width: 44px; height: 44px; border-radius: 50%; background: #ecfdf5; color: #006d41; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0;">
-                    ${iniciais}
+            <span class="avatar">${window.SGIE_DOM.escapeHTML(iniciais)}</span>
+            <div class="grow" style="min-width: 240px;">
+                <div class="row gap-2">
+                    <b class="h3">${window.SGIE_DOM.escapeHTML(nome)}</b>
+                    <span class="small muted num">#${window.SGIE_DOM.escapeHTML(p.id)}</span>
+                    ${badgePresenca}
                 </div>
-                <div style="min-width: 0;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <p style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 0;">${nome}</p>
-                        <span style="font-size: 13px; color: #94a3b8;">•</span>
-                        <span style="font-size: 13px; color: #64748b; font-family: monospace;">#${p.id}</span>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
-                        <span style="font-size: 13px; color: #64748b;">${email}</span>
-                        <span style="font-size: 13px; color: #94a3b8;">•</span>
-                        <span style="font-size: 13px; color: #64748b;">Inscrito em: ${dataFmt}</span>
-                    </div>
+                <p class="small muted" style="margin-top: 2px;">${window.SGIE_DOM.escapeHTML(email)} · Inscrito em ${window.SGIE_DOM.escapeHTML(dataFmt)}</p>
+                <div id="detalhes-participante-${p.id}" style="display: none; margin-top: 12px; padding: 12px; background-color: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);">
+                    <p class="small" style="margin: 0 0 4px 0;"><strong>Presença / Credenciamento:</strong> ${presencaConfirmada ? 'Presença confirmada' : 'Pendente de credenciamento'}</p>
+                    <p class="small" style="margin: 0 0 4px 0;"><strong>Dados adicionais:</strong> ${window.SGIE_DOM.escapeHTML(formatarDadosAdicionais(p.dados_adicionais))}</p>
+                    ${comprovanteUrl ? `<p class="small m-0"><a href="${window.SGIE_DOM.escapeHTML(comprovanteUrl)}" target="_blank" rel="noopener noreferrer">Visualizar comprovante de vínculo</a></p>` : '<p class="small muted m-0">Nenhum comprovante anexado.</p>'}
                 </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <div class="${cfg.badgeClass}">
-                    <div class="consulta-de-participantes__container-45">
-                        ${cfg.badgeIcon}
-                    </div>
-                    <p class="${cfg.badgeTextoClass}">${p.status_display || cfg.texto}</p>
-                </div>
-
-                <button type="button" class="btn btn-sm btn-outline" onclick="alternarDetalhesParticipante(${p.id})" style="padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 8px; background: #f8fafc; border: 1.5px solid #cbd5e1; cursor: pointer;">
-                    <span id="rotulo-detalhes-p-${p.id}">Ver Detalhes</span>
+            <div class="row" style="gap: 8px; align-items: center;">
+                <span class="badge ${cfg.badgeClass}"><i class="ic ${cfg.icon}"></i>${p.status_display || cfg.texto}</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="alternarDetalhesParticipante(${p.id})">
+                    <span id="rotulo-detalhes-p-${p.id}">Detalhes</span>
                 </button>
-            </div>
-
-            <div id="detalhes-participante-${p.id}" style="display: none; width: 100%; margin-top: 8px; padding: 14px 16px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
-                <p style="margin: 0 0 6px 0; font-size: 13px; color: #475569;"><strong>Campos adicionais / observações:</strong> ${formatarDadosAdicionais(p.dados_adicionais)}</p>
-                ${comprovanteUrl ? `<p style="margin: 0; font-size: 13px;"><a href="${comprovanteUrl}" target="_blank" rel="noopener noreferrer" style="color: #006d41; font-weight: 700; text-decoration: underline;">Visualizar comprovante de vínculo enviado</a></p>` : '<p style="margin: 0; font-size: 13px; color: #64748b;">Nenhum comprovante anexado.</p>'}
             </div>
         `;
 
@@ -399,15 +401,16 @@ function exportarParaCsv() {
         return;
     }
 
-    const cabecalhos = ['ID', 'Nome', 'E-mail', 'Status', 'Data Inscrição', 'Dados Adicionais'];
+    const cabecalhos = ['ID', 'Nome', 'E-mail', 'Status', 'Presença Registrada', 'Data Inscrição', 'Dados Adicionais'];
     const linhas = todosParticipantes.map(p => {
         const id = p.id;
         const nome = `"${(p.participante_nome || '').replace(/"/g, '""')}"`;
         const email = `"${(p.participante_email || '').replace(/"/g, '""')}"`;
         const status = `"${(p.status_display || p.status || '').replace(/"/g, '""')}"`;
+        const presenca = `"${verificarPresencaRegistrada(p) ? 'Sim' : 'Não'}"`;
         const data = `"${(formatarDataHora(p.data_inscricao) || '').replace(/"/g, '""')}"`;
         const adicionais = `"${(formatarDadosAdicionais(p.dados_adicionais) || '').replace(/"/g, '""')}"`;
-        return [id, nome, email, status, data, adicionais].join(';');
+        return [id, nome, email, status, presenca, data, adicionais].join(';');
     });
 
     const conteudoCsv = [cabecalhos.join(';'), ...linhas].join('\r\n');

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pagamento — SGIE</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/img/sgie-simbolo.svg">
+    <link rel="stylesheet" href="../sgie.css">
+</head>
+<body class="app">
+    <header class="nav">
+        <div class="container nav-in">
+            <a href="../index.html" class="brand"><img class="brand-logo" src="../assets/img/sgie-logo-horizontal.svg" alt="SGIE"></a>
+            <nav aria-label="Principal" class="nav-links" id="nav-links"></nav>
+            <div class="nav-user" id="nav-user-area"></div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container md">
+            <nav aria-label="Você está em" class="crumb">
+                <a href="../inscricao/minhas-inscricoes/index.html">Minhas inscrições</a>
+                <span aria-hidden="true">/</span>
+                <span>Pagamento</span>
+            </nav>
+
+            <header class="page-head">
+                <div>
+                    <h1 class="h1">Pagamento</h1>
+                    <p>A cobrança é criada depois da inscrição. Escolha o método para iniciar o pagamento.</p>
+                </div>
+                <span class="badge badge-warning">Pendente de pagamento</span>
+            </header>
+
+            <div id="mensagem-alerta" style="display: none;"></div>
+
+            <form class="with-side" onsubmit="return false;">
+                <!-- Coluna principal -->
+                <div class="stack lg">
+                    <!-- Dados do participante -->
+                    <section class="card">
+                        <div class="card-head">
+                            <div>
+                                <h2 class="h2">Dados do participante</h2>
+                                <p>Confirme os dados vinculados à inscrição.</p>
+                            </div>
+                        </div>
+                        <div class="grid cols-2 gap-4">
+                            <div class="field">
+                                <label class="label" for="participante-nome">Nome completo</label>
+                                <input class="input" type="text" id="participante-nome" readonly placeholder="—">
+                            </div>
+                            <div class="field">
+                                <label class="label" for="participante-email">E-mail</label>
+                                <input class="input" type="email" id="participante-email" readonly placeholder="—">
+                            </div>
+                            <div class="field">
+                                <label class="label" for="participante-cpf">CPF</label>
+                                <input class="input" type="text" id="participante-cpf" readonly placeholder="—">
+                            </div>
+                            <div class="field">
+                                <label class="label">Avatar</label>
+                                <span class="avatar" id="participante-avatar">--</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Forma de pagamento -->
+                    <section class="card">
+                        <div class="card-head">
+                            <div>
+                                <h2 class="h2">Forma de pagamento</h2>
+                                <p>A inscrição só será confirmada quando o pagamento estiver APROVADO.</p>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-warning mb-4">
+                            <i class="ic ic-info"></i>
+                            <div><b>Ambiente simulado.</b> Não insira dados reais de cartão. Use apenas números de teste fornecidos pela organização.</div>
+                        </div>
+
+                        <div class="stack">
+                            <label class="choice">
+                                <input type="radio" name="forma-pag" id="forma-pagamento" value="pix" checked>
+                                <span>
+                                    <b>Pix</b>
+                                    <span class="small muted">Código exibido após confirmação. Pagamento confirmado por webhook.</span>
+                                </span>
+                            </label>
+                            <label class="choice">
+                                <input type="radio" name="forma-pag" value="cartao">
+                                <span>
+                                    <b>Cartão de crédito</b>
+                                    <span class="small muted">Pagamento à vista simulado.</span>
+                                </span>
+                            </label>
+                            <label class="choice">
+                                <input type="radio" name="forma-pag" value="debito">
+                                <span>Cartão de débito</span>
+                            </label>
+                            <label class="choice">
+                                <input type="radio" name="forma-pag" value="boleto">
+                                <span>
+                                    <b>Boleto bancário</b>
+                                    <span class="small muted">Link e vencimento gerados pela API.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </section>
+
+                    <!-- Área de detalhes do método selecionado -->
+                    <div id="area-detalhes-pagamento" style="display: none;"></div>
+
+                    <!-- Dados de cartão (exibidos quando selecionado) -->
+                    <section class="card" id="area-cartao" style="display: none;">
+                        <div class="card-head">
+                            <div>
+                                <h2 class="h2">Dados do cartão</h2>
+                                <p>Use apenas números de teste. Não insira dados reais.</p>
+                            </div>
+                        </div>
+                        <div class="grid cols-2 gap-4">
+                            <div class="field" style="grid-column: 1 / -1;">
+                                <label class="label" for="cartao-nome">Nome no cartão</label>
+                                <input class="input" type="text" id="cartao-nome" placeholder="NOME COMO NO CARTÃO" autocomplete="cc-name">
+                            </div>
+                            <div class="field">
+                                <label class="label" for="cartao-numero">Número do cartão</label>
+                                <input class="input" type="text" id="cartao-numero" placeholder="0000 0000 0000 0000" maxlength="19" autocomplete="cc-number">
+                            </div>
+                            <div class="field">
+                                <label class="label" for="cartao-validade">Validade</label>
+                                <input class="input" type="text" id="cartao-validade" placeholder="MM/AA" maxlength="5" autocomplete="cc-exp">
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Aside: resumo -->
+                <aside aria-label="Resumo da inscrição" class="stack sticky">
+                    <section class="card stack">
+                        <div>
+                            <p class="eyebrow">Evento</p>
+                            <h2 class="h3 mt-1" id="resumo-evento">Carregando…</h2>
+                        </div>
+
+                        <hr class="sep">
+
+                        <div class="row between">
+                            <span class="muted">Valor</span>
+                            <b class="num" id="resumo-valor">R$ 0,00</b>
+                        </div>
+                        <div class="row between">
+                            <span class="muted">Forma</span>
+                            <b id="resumo-forma">—</b>
+                        </div>
+                        <div class="row between" id="resumo-vencimento-linha" style="display: none;">
+                            <span class="muted">Vencimento</span>
+                            <b class="num" id="resumo-vencimento">—</b>
+                        </div>
+                        <div class="row between">
+                            <span class="muted">Total</span>
+                            <b class="price num" id="resumo-total">R$ 0,00</b>
+                        </div>
+
+                        <label class="check">
+                            <input type="checkbox" id="aceite-termos">
+                            <div>
+                                <b>Li e aceito os termos</b>
+                                <span>Política de cancelamento e reembolso.</span>
+                            </div>
+                        </label>
+
+                        <button class="btn btn-primary btn-lg btn-block" type="submit" id="btn-ir-pagamento" disabled>
+                            Confirmar pagamento
+                        </button>
+                        <a class="btn btn-ghost btn-block" href="../inscricao/minhas-inscricoes/index.html">
+                            Pagar depois
+                        </a>
+                    </section>
+                </aside>
+            </form>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            SGIE — Sistema de Gestão de Inscrições e Eventos Universitários
+        </div>
+    </footer>
+
+    <script src="../config.js"></script>
+    <script src="../api.js"></script>
+    <script src="../shared/dom.js"></script>
+    <script src="../shared/formatters.js"></script>
+    <script src="../shared/mocks.js"></script>
+    <script src="../shared/roles.js"></script>
+    <script src="../shared/layout.js"></script>
+    <script src="pagamento.js"></script>
+</body>
+</html>

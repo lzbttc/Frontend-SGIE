@@ -29,7 +29,7 @@ function mostrarErro(msg) {
     const alerta = document.getElementById('mensagem-alerta');
     if (alerta) {
         alerta.className = 'alert alert-danger';
-        alerta.innerHTML = `<strong>Atenção:</strong> ${msg} <br><br><a href="../../index.html" class="btn btn-secondary btn-sm" style="margin-top: 8px;">← Voltar para Eventos</a>`;
+        alerta.innerHTML = `<strong>Atenção:</strong> ${msg} <br><br><a href="../../index.html" class="btn btn-secondary btn-sm mt-2">← Voltar para Eventos</a>`;
         alerta.style.display = 'block';
     }
     const form = document.getElementById('form-editar-evento');
@@ -46,16 +46,21 @@ async function carregarDadosEvento(id) {
         }
 
         const ev = await resp.json();
-        const user = getUser();
+        const user = typeof window.SGIE_ROLES?.getUsuarioLogado === 'function'
+            ? window.SGIE_ROLES.getUsuarioLogado()
+            : getUser();
 
-        // Verificação de Permissão: apenas o dono (representante) pode editar
-        const ehRepresentante = Boolean(
-            user && user.id && ev.usuario_representante &&
-            String(user.id).toLowerCase() === String(ev.usuario_representante).toLowerCase()
-        );
+        // Verificação de Permissão unificada (shared/roles.js)
+        const podeGerenciar = typeof window.SGIE_ROLES?.podeGerenciarEvento === 'function'
+            ? window.SGIE_ROLES.podeGerenciarEvento(ev, user)
+            : Boolean(user && ev.usuario_representante && String(user.id) === String(ev.usuario_representante));
 
-        if (!ehRepresentante) {
-            mostrarErro('Você não possui autorização para editar este evento acadêmico. Apenas o organizador responsável pelo evento pode realizar alterações.');
+        if (!podeGerenciar) {
+            sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
+                mensagem: 'Você não possui permissão para editar este evento acadêmico.',
+                tipo: 'danger'
+            }));
+            window.location.href = resolveAppUrl('index.html');
             return;
         }
 
@@ -86,7 +91,6 @@ function configurarFormulario(ev) {
     const campoHoraFim = document.getElementById('campo-hora-fim');
     const campoLocalTipo = document.getElementById('campo-local-tipo');
     const campoLocal = document.getElementById('campo-local');
-    const campoLinkTransmissao = document.getElementById('campo-link-transmissao');
     const campoCapacidade = document.getElementById('campo-capacidade');
     const campoProgramacao = document.getElementById('campo-programacao');
     const contadorDescricao = document.getElementById('contador-descricao');
@@ -192,7 +196,7 @@ function configurarFormulario(ev) {
         if (contadorDescricao) contadorDescricao.textContent = `${campoDescricao.value.length} / 2000 caracteres`;
         if (prevDescricao) prevDescricao.textContent = desc || 'Descrição do evento...';
 
-        if (prevCategoria) prevCategoria.textContent = (campoCategoria.value || 'Simpósio').toUpperCase();
+        if (prevCategoria) prevCategoria.textContent = (campoCategoria.value || 'Evento').toUpperCase();
         if (prevModalidade) prevModalidade.textContent = campoModalidade.value || 'Presencial';
 
         const containerVirtual = document.getElementById('container-transmissao-virtual');

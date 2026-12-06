@@ -10,13 +10,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 2. Atualiza o cabeçalho global padrão do SGIE
-    atualizarCabecalhoUsuario('novo');
+    atualizarCabecalhoUsuario('cadastrar-evento');
 
-    // 3. Verificação de perfil de Organizador
-    const usuario = getUser();
+    // 3. Verificação de permissão de Organizador (Telas restritas)
+    const usuario = typeof window.SGIE_ROLES?.getUsuarioLogado === 'function'
+        ? window.SGIE_ROLES.getUsuarioLogado()
+        : getUser();
+
+    const podeCriar = typeof window.SGIE_ROLES?.podeCriarEvento === 'function'
+        ? window.SGIE_ROLES.podeCriarEvento(usuario)
+        : Boolean(usuario && (usuario.eh_organizador || usuario.is_organizador || usuario.acesso_admin || usuario.superusuario));
+
+    if (!podeCriar) {
+        sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
+            mensagem: 'Apenas organizadores homologados ou administradores têm permissão para cadastrar eventos.',
+            tipo: 'danger'
+        }));
+        window.location.href = resolveAppUrl('index.html');
+        return;
+    }
+
     const bannerAviso = document.getElementById('banner-aviso-organizador');
-    const ehOrganizador = usuario && (usuario.eh_organizador || usuario.is_organizador || usuario.acesso_admin || usuario.superusuario);
-    if (bannerAviso && ehOrganizador) {
+    if (bannerAviso) {
         bannerAviso.style.display = 'none';
     }
 
@@ -32,7 +47,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const campoHoraFim = document.getElementById('campo-hora-fim');
     const campoLocalTipo = document.getElementById('campo-local-tipo');
     const campoLocal = document.getElementById('campo-local');
-    const campoLinkTransmissao = document.getElementById('campo-link-transmissao');
     const campoCapacidade = document.getElementById('campo-capacidade');
     const campoGratuito = document.getElementById('campo-gratuito');
     const campoPreco = document.getElementById('campo-preco');
@@ -47,7 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const feedbackCap = document.getElementById('texto-capitalizacao');
 
     // 5. Elementos de Prévia (Live Preview Card)
-    const prevStatus = document.getElementById('preview-status');
     const prevPreco = document.getElementById('preview-preco');
     const prevCategoria = document.getElementById('preview-categoria');
     const prevNome = document.getElementById('preview-nome');
@@ -89,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
         prevDescricao.textContent = desc || 'Descrição preliminar do evento, objetivos formativos e temática central...';
 
         // Categoria
-        const cat = campoCategoria.value || 'Simpósio';
+        const cat = campoCategoria.value || 'Evento';
         prevCategoria.textContent = cat.toUpperCase();
 
         // Modalidade
@@ -281,7 +294,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 capacidade,
                 e_gratuito: eGratuito,
                 preco,
-                status: 'Publicado',
                 necessita_comprovante: necessitaComprovante,
                 programacao_geral: programacaoGeral,
             };
@@ -326,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            showAlert('mensagem-alerta', 'Evento publicado e cadastrado com sucesso! Redirecionando para a página do evento...', 'success');
+            showAlert('mensagem-alerta', 'Evento cadastrado com sucesso! Redirecionando para a página do evento...', 'success');
             window.scrollTo({ top: 0, behavior: 'smooth' });
 
             const novoId = dataResposta.id || (dataResposta.evento && dataResposta.evento.id);
@@ -334,7 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (novoId) {
                     window.location.href = `../detalhes-do-evento/index.html?id=${novoId}`;
                 } else {
-                    window.location.href = '../../index.html?tab=meus-eventos';
+                    window.location.href = '../meus-eventos/index.html';
                 }
             }, 1200);
 

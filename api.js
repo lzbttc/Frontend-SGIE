@@ -1,24 +1,8 @@
 const API_BASE_URL = (function() {
     if (typeof window !== 'undefined') {
+        // Fonte da verdade: config.js expõe window.SGIE_CONFIG
         if (window.SGIE_CONFIG && window.SGIE_CONFIG.API_BASE_URL) {
             return String(window.SGIE_CONFIG.API_BASE_URL).replace(/\/+$/, '');
-        }
-        if (window.SGIE_API_URL) {
-            return String(window.SGIE_API_URL).replace(/\/+$/, '');
-        }
-        const customUrl = localStorage.getItem('sgie_api_base_url');
-        if (customUrl) {
-            return String(customUrl).replace(/\/+$/, '');
-        }
-        const hostname = window.location.hostname;
-        const protocol = window.location.protocol;
-        if (hostname && (hostname.endsWith('.app.github.dev') || hostname.endsWith('.github.dev'))) {
-            const apiHost = hostname.replace(/-\d+(\.app\.github\.dev|\.github\.dev)$/, '-8000$1');
-            return `${protocol}//${apiHost}/api/sgie/v1`;
-        }
-        if (hostname && hostname !== '') {
-            const apiProtocol = protocol === 'https:' ? 'https:' : 'http:';
-            return `${apiProtocol}//${hostname}:8000/api/sgie/v1`;
         }
     }
     return 'http://127.0.0.1:8000/api/sgie/v1';
@@ -32,7 +16,13 @@ function getAppRoot() {
     if (typeof window === 'undefined') return './';
 
     const path = window.location.pathname;
-    const modulos = ['/usuarios/', '/eventos/', '/inscricao/'];
+    const modulos = [
+        '/usuarios/',
+        '/eventos/',
+        '/inscricao/',
+        '/pagamentos/',
+        '/submissao/'
+    ];
 
     for (const modulo of modulos) {
         const index = path.indexOf(modulo);
@@ -101,6 +91,8 @@ function logout() {
     window.location.href = resolveAppUrl('usuarios/login/login.html');
 }
 
+let _refreshPromise = null;
+
 async function refreshToken() {
     const refresh = getRefreshToken();
     if (!refresh) {
@@ -108,29 +100,39 @@ async function refreshToken() {
         return null;
     }
 
-    try {
-        const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refresh }),
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            if (data.access) {
-                localStorage.setItem(ACCESS_TOKEN_KEY, data.access);
-                if (data.refresh) {
-                    localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh);
-                }
-                return data.access;
-            }
-        }
-    } catch (err) {
-        console.error('Falha ao renovar token JWT:', err);
+    if (_refreshPromise) {
+        return _refreshPromise;
     }
 
-    logout();
-    return null;
+    _refreshPromise = (async function() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/auth/token/refresh/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refresh }),
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.access) {
+                    localStorage.setItem(ACCESS_TOKEN_KEY, data.access);
+                    if (data.refresh) {
+                        localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh);
+                    }
+                    return data.access;
+                }
+            }
+        } catch (err) {
+            console.error('Falha ao renovar token JWT:', err);
+        } finally {
+            _refreshPromise = null;
+        }
+
+        logout();
+        return null;
+    })();
+
+    return _refreshPromise;
 }
 
 async function apiFetch(path, options = {}) {
@@ -162,34 +164,47 @@ async function apiFetch(path, options = {}) {
 }
 
 function showAlert(containerId, message, type = 'danger') {
+    if (window.SGIE_DOM && typeof window.SGIE_DOM.showAlert === 'function') {
+        window.SGIE_DOM.showAlert(containerId, message, type);
+        return;
+    }
     const container = document.getElementById(containerId);
     if (!container) return;
 
     let text = message;
     if (typeof message === 'object' && message !== null) {
         if (message.detail) {
-            text = message.detail;
+            text = String(message.detail);
         } else if (message.non_field_errors) {
-            text = Array.isArray(message.non_field_errors) ? message.non_field_errors.join(' ') : message.non_field_errors;
+            text = Array.isArray(message.non_field_errors) ? message.non_field_errors.join(' ') : String(message.non_field_errors);
         } else {
             text = Object.entries(message)
                 .map(([field, errs]) => {
                     const arr = Array.isArray(errs) ? errs : [errs];
-                    return `<strong>${field.replace(/_/g, ' ')}:</strong> ${arr.join(' ')}`;
+                    return `${field.replace(/_/g, ' ')}: ${arr.join(' ')}`;
                 })
-                .join('<br>');
+                .join(' | ');
         }
     }
 
+    const safeText = String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
     container.innerHTML = `
         <div class="alert alert-${type}" role="alert">
-            ${text}
+            ${safeText}
         </div>
     `;
     container.style.display = 'block';
 }
 
 function clearAlert(containerId) {
+    if (window.SGIE_DOM && typeof window.SGIE_DOM.clearAlert === 'function') {
+        window.SGIE_DOM.clearAlert(containerId);
+        return;
+    }
     const container = document.getElementById(containerId);
     if (container) {
         container.innerHTML = '';
@@ -198,6 +213,9 @@ function clearAlert(containerId) {
 }
 
 function formatarData(dataIso) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.formatarData === 'function') {
+        return window.SGIE_FORMATTERS.formatarData(dataIso);
+    }
     if (!dataIso) return '—';
     const partes = String(dataIso).split('T')[0].split('-');
     if (partes.length === 3) {
@@ -207,11 +225,17 @@ function formatarData(dataIso) {
 }
 
 function formatarHora(horaStr) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.formatarHora === 'function') {
+        return window.SGIE_FORMATTERS.formatarHora(horaStr);
+    }
     if (!horaStr) return '—';
     return String(horaStr).slice(0, 5);
 }
 
 function formatarDataHora(dataHoraIso) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.formatarDataHora === 'function') {
+        return window.SGIE_FORMATTERS.formatarDataHora(dataHoraIso);
+    }
     if (!dataHoraIso) return '—';
     try {
         const d = new Date(dataHoraIso);
@@ -229,11 +253,40 @@ function formatarDataHora(dataHoraIso) {
 }
 
 function formatarMoeda(valor) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.formatarMoeda === 'function') {
+        return window.SGIE_FORMATTERS.formatarMoeda(valor);
+    }
     const num = parseFloat(valor || 0);
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+// Arquivos enviados ficam em /media/ na raiz do servidor (fora de /api/sgie/v1).
+function resolverUrlMidia(caminho) {
+    if (!caminho) return '';
+    const texto = String(caminho);
+    if (/^https?:\/\//i.test(texto)) return texto;
+    try {
+        return new URL(texto.startsWith('/') ? texto : `/media/${texto}`, new URL(API_BASE_URL).origin).href;
+    } catch {
+        return texto;
+    }
+}
+
+// Submissão: a API devolve `versoes` [{numero_versao, caminho_arquivo}]; a versão ativa é a de maior número.
+function obterVersaoAtualSubmissao(sub) {
+    const versoes = sub && Array.isArray(sub.versoes) ? sub.versoes : [];
+    if (!versoes.length) return null;
+    const atual = versoes.reduce((a, b) => (Number(b.numero_versao) > Number(a.numero_versao) ? b : a));
+    return {
+        numero: Number(atual.numero_versao) || 1,
+        arquivo: atual.caminho_arquivo ? resolverUrlMidia(atual.caminho_arquivo) : '',
+    };
+}
+
 function mascaraTelefone(valor) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.mascaraTelefone === 'function') {
+        return window.SGIE_FORMATTERS.mascaraTelefone(valor);
+    }
     let v = String(valor || '').replace(/\D/g, '').slice(0, 11);
     if (v.length > 10) {
         return `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`;
@@ -246,6 +299,9 @@ function mascaraTelefone(valor) {
 }
 
 function mascaraCPF(valor) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.mascaraCPF === 'function') {
+        return window.SGIE_FORMATTERS.mascaraCPF(valor);
+    }
     let v = String(valor || '').replace(/\D/g, '').slice(0, 11);
     if (v.length > 9) {
         return `${v.slice(0, 3)}.${v.slice(3, 6)}.${v.slice(6, 9)}-${v.slice(9)}`;
@@ -257,62 +313,38 @@ function mascaraCPF(valor) {
     return v;
 }
 
-function atualizarCabecalhoUsuario(activePage = '') {
-    const user = getUser();
-    const logado = Boolean(user && isAuthenticated());
-    const navLinksArea = document.querySelector('.nav-links');
-    const navUserArea = document.getElementById('nav-user-area');
-    const ativo = (pagina) => (activePage === pagina ? 'active' : '');
-
-    if (navLinksArea) {
-        let linksHtml = `
-            <li><a href="${resolveAppUrl('index.html')}" class="nav-link ${ativo('eventos')}">Explorar Eventos</a></li>
-        `;
-        if (logado) {
-            linksHtml += `
-                <li><a href="${resolveAppUrl('inscricao/minhas-inscricoes/index.html')}" class="nav-link ${ativo('minhas-inscricoes')}">Minhas Inscrições</a></li>
-                <li><a href="${resolveAppUrl('eventos/cadastrar-evento/index.html')}" class="btn btn-sm btn-primary ${ativo('novo')}"><span class="icon icon-plus"></span>Cadastrar Evento</a></li>
-            `;
-        }
-        navLinksArea.innerHTML = linksHtml;
-    }
-
-    if (navUserArea) {
-        if (logado) {
-            const nomeBruto = user.nome_completo ? user.nome_completo.split(' ')[0] : user.email.split('@')[0];
-            const nomeExibicao = nomeBruto.replace(/[<>&"']/g, '');
-            navUserArea.innerHTML = `
-                <a href="${resolveAppUrl('usuarios/perfil/perfil.html')}" class="user-greeting ${ativo('perfil')}">Olá, ${nomeExibicao}<span class="icon icon-chevron-down"></span></a>
-                <button type="button" onclick="logout()" class="btn-logout"><span class="icon icon-logout"></span>Sair</button>
-            `;
-        } else {
-            navUserArea.innerHTML = `
-                <a href="${resolveAppUrl('usuarios/login/login.html')}" class="nav-link ${ativo('login')}">Entre</a>
-                <a href="${resolveAppUrl('usuarios/cadastro/cadastro.html')}" class="btn btn-sm btn-primary ${ativo('cadastro')}">Cadastre-se</a>
-            `;
-        }
-    }
-}
-
-// Máscara dd/mm/aaaa (campos de data digitados)
 function mascaraData(valor) {
+    if (window.SGIE_FORMATTERS && typeof window.SGIE_FORMATTERS.mascaraData === 'function') {
+        return window.SGIE_FORMATTERS.mascaraData(valor);
+    }
     const v = String(valor || '').replace(/\D/g, '').slice(0, 8);
     if (v.length > 4) return `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
     if (v.length > 2) return `${v.slice(0, 2)}/${v.slice(2)}`;
     return v;
 }
 
+function atualizarCabecalhoUsuario(activePage = '') {
+    // A navegação é montada por shared/layout.js (carregado em todas as páginas).
+    if (window.SGIE_LAYOUT && typeof window.SGIE_LAYOUT.atualizarNavegacao === 'function') {
+        window.SGIE_LAYOUT.atualizarNavegacao(activePage);
+    }
+}
+
 // Botão "olho" dos campos de senha.
-// HTML: <div class="input-wrap has-toggle"> ... <button type="button" class="input-toggle" data-toggle-senha><span class="icon icon-eye"></span></button></div>
+// HTML: <div class="input-icon"> <input type="password"> <button type="button" class="btn btn-ghost btn-sm toggle" data-toggle-senha aria-label="Mostrar senha"><i class="ic ic-eye"></i></button></div>
 function iniciarToggleSenha() {
     document.querySelectorAll('[data-toggle-senha]').forEach((btn) => {
-        const input = btn.closest('.input-wrap').querySelector('input');
-        const icone = btn.querySelector('.icon');
+        const wrap = btn.closest('.input-icon');
+        const input = wrap ? wrap.querySelector('input') : null;
+        if (!input) return;
+        const icone = btn.querySelector('.ic');
         btn.addEventListener('click', () => {
             const mostrar = input.type === 'password';
             input.type = mostrar ? 'text' : 'password';
-            icone.classList.toggle('icon-eye', !mostrar);
-            icone.classList.toggle('icon-eye-off', mostrar);
+            if (icone) {
+                icone.classList.toggle('ic-eye', !mostrar);
+                icone.classList.toggle('ic-eye-off', mostrar);
+            }
             btn.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
         });
     });

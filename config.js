@@ -31,6 +31,7 @@ function resolverUrlApi() {
 
         // Produção (Vercel / GitHub Pages)
         return 'https://sgie-api-tdb5.onrender.com/api/sgie/v1';
+        //return 'http://127.0.0.1:8000/api/sgie/v1';
     }
     return 'http://127.0.0.1:8000/api/sgie/v1';
 }
@@ -41,17 +42,5 @@ const SGIE_CONFIG = {
 
 if (typeof window !== 'undefined') {
     window.SGIE_CONFIG = SGIE_CONFIG;
-
-    // Remove popups e avisos gerados pelo Live Reload do Five Server em dev
-    if (typeof document !== 'undefined' && window.MutationObserver) {
-        const limparPopupsFiveServer = () => {
-            const popups = document.querySelectorAll('#fiveserver-info-wrapper, [id^="fiveserver-info"]');
-            popups.forEach((el) => el.remove());
-        };
-        const obs = new MutationObserver(limparPopupsFiveServer);
-        if (document.documentElement) {
-            obs.observe(document.documentElement, { childList: true, subtree: true });
-        }
-    }
 }
 

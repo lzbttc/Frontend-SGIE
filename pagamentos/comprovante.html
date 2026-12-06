@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprovante — SGIE</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/img/sgie-simbolo.svg">
+    <link rel="stylesheet" href="../sgie.css">
+</head>
+<body class="app">
+    <header class="nav">
+        <div class="container nav-in">
+            <a href="../index.html" class="brand"><img class="brand-logo" src="../assets/img/sgie-logo-horizontal.svg" alt="SGIE"></a>
+            <nav aria-label="Principal" class="nav-links" id="nav-links"></nav>
+            <div class="nav-user" id="nav-user-area"></div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container sm">
+            <nav aria-label="Você está em" class="crumb">
+                <a href="../inscricao/minhas-inscricoes/index.html">Minhas inscrições</a>
+                <span aria-hidden="true">/</span>
+                <span>Comprovante</span>
+            </nav>
+
+            <header class="page-head">
+                <div>
+                    <h1 class="h1">Comprovante de pagamento</h1>
+                    <p>Guarde este recibo ou imprima uma cópia.</p>
+                </div>
+                <div class="row">
+                    <button class="btn btn-secondary" type="button" id="btn-imprimir">
+                        <i class="ic ic-download"></i>Imprimir
+                    </button>
+                    <a class="btn btn-primary" href="../inscricao/minhas-inscricoes/index.html">
+                        Ver ingresso
+                    </a>
+                </div>
+            </header>
+
+            <div id="comprovante-alerta" style="display: none;"></div>
+
+            <div class="stack lg">
+                <section class="card stack lg" id="comprovante-documento" style="display: none;">
+
+                    <!-- Alert de sucesso -->
+                    <div class="alert alert-success">
+                        <i class="ic ic-check"></i>
+                        <div><b>Pagamento confirmado.</b> Sua inscrição está confirmada.</div>
+                    </div>
+
+                    <!-- Cabeçalho do recibo -->
+                    <div class="row between">
+                        <div>
+                            <p class="eyebrow">SGIE Eventos</p>
+                            <h2 class="h2 mt-1">Comprovante de pagamento da inscrição</h2>
+                        </div>
+                        <span class="badge badge-success">Confirmada</span>
+                    </div>
+
+                    <dl class="dl">
+                        <dt>Código da inscrição</dt>
+                        <dd class="num" id="comprovante-codigo">—</dd>
+                        <dt>Inscrição registrada em</dt>
+                        <dd class="num" id="comprovante-data-emissao">—</dd>
+                    </dl>
+
+                    <hr class="sep">
+
+                    <!-- Participante -->
+                    <h3 class="h3">Participante</h3>
+                    <dl class="dl">
+                        <dt>Nome</dt>
+                        <dd id="comprovante-nome">—</dd>
+                        <dt>E-mail</dt>
+                        <dd id="comprovante-email">—</dd>
+                        <dt>CPF</dt>
+                        <dd id="comprovante-cpf">—</dd>
+                        <dt>Tipo de credenciamento</dt>
+                        <dd id="comprovante-credenciamento">Participante</dd>
+                    </dl>
+
+                    <hr class="sep">
+
+                    <!-- Evento -->
+                    <h3 class="h3">Evento</h3>
+                    <dl class="dl">
+                        <dt>Evento</dt>
+                        <dd id="comprovante-evento">—</dd>
+                        <dt>Data</dt>
+                        <dd class="num" id="comprovante-data-evento">—</dd>
+                        <dt>Horário</dt>
+                        <dd class="num" id="comprovante-horario">—</dd>
+                        <dt>Local</dt>
+                        <dd id="comprovante-local">—</dd>
+                    </dl>
+
+                    <hr class="sep">
+
+                    <!-- Pagamento -->
+                    <h3 class="h3">Pagamento</h3>
+                    <dl class="dl">
+                        <dt>Valor pago</dt>
+                        <dd class="num" id="comprovante-valor">—</dd>
+                        <dt>Situação</dt>
+                        <dd id="comprovante-financeiro-status">—</dd>
+                        <dt id="comprovante-metodo-container" style="display: none;">Método</dt>
+                        <dd id="comprovante-metodo" style="display: none;">—</dd>
+                        <dt id="comprovante-transacao-container" style="display: none;">ID da transação</dt>
+                        <dd id="comprovante-transacao" style="display: none;">—</dd>
+                    </dl>
+
+                    <p class="hint">
+                        Este comprovante reúne os dados da sua inscrição e do pagamento. Use o botão Imprimir para guardar uma cópia. Dúvidas? Fale com a organização do evento.
+                    </p>
+                </section>
+            </div>
+
+            <!-- Ações -->
+            <div class="row" id="comprovante-acoes" style="display: none; margin-top: 24px; justify-content: flex-end;">
+                <a href="../inscricao/minhas-inscricoes/index.html" class="btn btn-secondary">
+                    Voltar para minhas inscrições
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            SGIE — Sistema de Gestão de Inscrições e Eventos Universitários
+        </div>
+    </footer>
+
+    <script src="../config.js"></script>
+    <script src="../api.js"></script>
+    <script src="../shared/dom.js"></script>
+    <script src="../shared/formatters.js"></script>
+    <script src="../shared/mocks.js"></script>
+    <script src="../shared/roles.js"></script>
+    <script src="../shared/layout.js"></script>
+    <script src="comprovante.js"></script>
+</body>
+</html>
