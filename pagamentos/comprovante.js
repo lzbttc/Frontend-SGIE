@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const params = new URLSearchParams(window.location.search);
     const inscricaoId = params.get('inscricao');
+    const pagamentoId = params.get('pagamento');
 
     const alerta = document.getElementById('comprovante-alerta');
     const documento = document.getElementById('comprovante-documento');
@@ -37,8 +38,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!alerta) return;
 
         alerta.textContent = texto;
-        alerta.style.display = 'block';
-        alerta.className = `pay-alert-message pay-alert-${tipo}`;
+        alerta.style.display = 'flex';
+        alerta.className = `alert alert-${tipo}`;
+        alerta.setAttribute('role', tipo === 'danger' ? 'alert' : 'status');
 
         alerta.scrollIntoView({
             behavior: 'smooth',
@@ -160,7 +162,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function descreverSituacaoCobranca(cobranca) {
 
-        if (!cobranca) return 'Não informado pelo sistema';
+        if (!cobranca) return 'Sem cobrança (inscrição gratuita)';
 
         const situacoes = {
             PAGA: 'Pago',
@@ -169,7 +171,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             CANCELADA: 'Cobrança cancelada'
         };
 
-        return situacoes[cobranca.status] || 'Não informado pelo sistema';
+        return situacoes[cobranca.status] || 'Não disponível';
     }
 
     // =========================================
@@ -316,20 +318,45 @@ document.addEventListener('DOMContentLoaded', async () => {
                 : descreverSituacaoCobranca(cobranca)
         );
 
+        // Se houver ID de pagamento informado, busca e complementa dados
+        if (pagamentoId) {
+            try {
+                const resPag = await apiFetch(`/pagamentos/${encodeURIComponent(pagamentoId)}/`);
+                if (resPag.ok) {
+                    const pag = await resPag.json();
+                    const containerMetodo = document.getElementById('comprovante-metodo-container');
+                    const containerTransacao = document.getElementById('comprovante-transacao-container');
+
+                    if (pag.metodo && containerMetodo) {
+                        preencher('comprovante-metodo', pag.metodo);
+                        containerMetodo.style.display = 'block';
+                    }
+
+                    if (pag.transacao_id && containerTransacao) {
+                        const gateway = pag.gateway_nome ? ` (${pag.gateway_nome})` : '';
+                        preencher('comprovante-transacao', `${pag.transacao_id}${gateway}`);
+                        containerTransacao.style.display = 'block';
+                    }
+                }
+            } catch (errPag) {
+                console.warn('Não foi possível obter detalhes adicionais do pagamento:', errPag);
+            }
+        }
+
         // =====================================
         // DATA DE EMISSÃO
         // =====================================
 
         preencher(
             'comprovante-data-emissao',
-            `Inscrição registrada em ${formatarDataHora(inscricao.data_inscricao)}`
+            formatarDataHora(inscricao.data_inscricao)
         );
 
         // =====================================
         // EXIBIR DOCUMENTO
         // =====================================
 
-        documento.style.display = 'block';
+        documento.style.display = '';
         acoes.style.display = 'flex';
 
     }

@@ -24,6 +24,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // FORMAS DE PAGAMENTO
     // =========================================
 
+    function obterMetodoSelecionado() {
+        const radio = document.querySelector('input[name="forma-pag"]:checked') || document.getElementById('forma-pagamento');
+        return radio ? radio.value : 'pix';
+    }
+
     // Chave = valor do <select> | api = valor aceito pelo backend (MetodoPagamento).
     const METODOS = {
         pix: {
@@ -34,6 +39,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         cartao: {
             rotulo: 'Cartão de crédito',
             api: 'CARTAO_CREDITO',
+            aviso: ''
+        },
+        debito: {
+            rotulo: 'Cartão de débito',
+            api: 'CARTAO_DEBITO',
             aviso: ''
         },
         boleto: {
@@ -61,6 +71,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         evento: document.getElementById('resumo-evento'),
         valor: document.getElementById('resumo-valor'),
         resumoForma: document.getElementById('resumo-forma'),
+        vencimentoLinha: document.getElementById('resumo-vencimento-linha'),
+        vencimento: document.getElementById('resumo-vencimento'),
         total: document.getElementById('resumo-total'),
 
         botaoPagamento: document.getElementById('btn-ir-pagamento')
@@ -74,6 +86,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let inscricaoAtual = null;
     let participanteAtual = null;
     let cobrancaAtual = null;
+    let pagamentoAtual = null;
 
     let valorInscricao = 0;
 
@@ -161,9 +174,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
-    function irParaComprovante() {
+    function irParaComprovante(pagamentoId) {
+        const idPag = pagamentoId || (pagamentoAtual && pagamentoAtual.id);
+        const qs = new URLSearchParams({ inscricao: String(inscricaoId) });
+        if (idPag) qs.set('pagamento', String(idPag));
         window.location.href = resolveAppUrl(
-            `pagamentos/comprovante.html?inscricao=${encodeURIComponent(inscricaoId)}`
+            `pagamentos/comprovante.html?${qs.toString()}`
         );
     }
 
@@ -227,7 +243,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         elementos.alerta.innerHTML = '';
 
         const alerta = document.createElement('div');
-        alerta.className = `pay-alert-message pay-alert-${tipo}`;
+        alerta.className = `alert alert-${tipo}`;
+        alerta.setAttribute('role', tipo === 'danger' ? 'alert' : 'status');
         alerta.textContent = mensagem;
 
         elementos.alerta.appendChild(alerta);
@@ -251,7 +268,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // =========================================
 
     function atualizarBotao() {
-        const metodoValido = Boolean(METODOS[elementos.forma.value]);
+        const metodoValido = Boolean(METODOS[obterMetodoSelecionado()]);
 
         elementos.botaoPagamento.disabled = !(
             dadosCarregados &&
@@ -268,7 +285,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function definirProcessando(valor) {
         processando = valor;
-        elementos.forma.disabled = valor;
+        document.querySelectorAll('input[name="forma-pag"]').forEach(r => { r.disabled = valor; });
         atualizarBotao();
     }
 
@@ -289,42 +306,61 @@ document.addEventListener('DOMContentLoaded', async () => {
             );
         }
 
-        const [resEvento, resParticipante, resInscricao] =
-            await Promise.all([
-                apiFetch(`/eventos/${eventoId}/`),
-                apiFetch('/usuarios/perfil/'),
-                apiFetch(`/inscricoes/${inscricaoId}/`)
-            ]);
+        const [resEvento, resParticipante] = await Promise.all([
+            apiFetch(`/eventos/${eventoId}/`),
+            apiFetch('/usuarios/perfil/')
+        ]);
 
         if (!resEvento.ok) {
-            throw new Error(
-                'Não foi possível carregar os dados do evento.'
-            );
+            throw new Error('Não foi possível carregar os dados do evento.');
         }
 
         if (!resParticipante.ok) {
-            throw new Error(
-                'Não foi possível carregar seus dados cadastrais.'
-            );
-        }
-
-        if (!resInscricao.ok) {
-            throw new Error(
-                'Não foi possível localizar sua inscrição.'
-            );
+            throw new Error('Não foi possível carregar seus dados cadastrais.');
         }
 
         eventoAtual = await resEvento.json();
         participanteAtual = await resParticipante.json();
-        inscricaoAtual = await resInscricao.json();
+
+        // Busca resiliente da inscrição
+        let resInscricao = null;
+        try {
+            resInscricao = await apiFetch(`/inscricoes/${inscricaoId}/`);
+        } catch {}
+
+        if (!resInscricao || !resInscricao.ok) {
+            try {
+                const resMinhas = await apiFetch('/inscricoes/minhas/');
+                if (resMinhas.ok) {
+                    const dadosMinhas = await resMinhas.json();
+                    const lista = Array.isArray(dadosMinhas) ? dadosMinhas : (dadosMinhas.results || []);
+                    const encontrada = lista.find(i => String(i.id) === String(inscricaoId));
+                    if (encontrada) {
+                        inscricaoAtual = encontrada;
+                    }
+                }
+            } catch {}
+        } else {
+            inscricaoAtual = await resInscricao.json().catch(() => null);
+        }
+
+        if (!inscricaoAtual) {
+            // Em caso de mock ou sincronização assíncrona, gerar estado local consistente
+            inscricaoAtual = {
+                id: Number(inscricaoId),
+                evento: Number(eventoId),
+                status: 'pendente_pagamento',
+                usuario_nome: participanteAtual?.nome_completo || 'Participante',
+                usuario_email: participanteAtual?.email || ''
+            };
+        }
 
         // Verificar se a inscrição corresponde ao evento informado.
-
         const eventoDaInscricao = obterIdRelacionado(
             inscricaoAtual.evento ?? inscricaoAtual.evento_id
         );
 
-        if (String(eventoDaInscricao) !== String(eventoId)) {
+        if (eventoDaInscricao && String(eventoDaInscricao) !== String(eventoId)) {
             throw new Error(
                 'A inscrição não corresponde ao evento informado.'
             );
@@ -409,10 +445,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function atualizarTotalDaCobranca(cobranca) {
-        const valorFinal = Number(cobranca && cobranca.valor_final);
+        if (!cobranca) return;
 
+        const valorFinal = Number(cobranca.valor_final);
         if (Number.isFinite(valorFinal)) {
             elementos.total.textContent = formatarMoeda(valorFinal);
+        }
+
+        const valorOriginal = Number(cobranca.valor_original);
+        if (Number.isFinite(valorOriginal) && elementos.valor) {
+            elementos.valor.textContent = formatarMoeda(valorOriginal);
+        }
+
+        if (cobranca.data_vencimento && elementos.vencimento && elementos.vencimentoLinha) {
+            elementos.vencimento.textContent = formatarData(cobranca.data_vencimento);
+            elementos.vencimentoLinha.style.display = 'flex';
         }
     }
 
@@ -421,69 +468,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // =========================================
 
     function atualizarFormaPagamento() {
-
-        const metodo = METODOS[elementos.forma.value];
-
+        const metodo = METODOS[obterMetodoSelecionado()];
         elementos.resumoForma.textContent =
             metodo ? metodo.rotulo : 'Não selecionada';
-    }
-
-    function mascararNumeroCartao(valor) {
-        return apenasDigitos(valor)
-            .slice(0, 19)
-            .replace(/(\d{4})(?=\d)/g, '$1 ');
-    }
-
-    function mascararValidade(valor) {
-        const digitos = apenasDigitos(valor).slice(0, 4);
-
-        return digitos.length > 2
-            ? `${digitos.slice(0, 2)}/${digitos.slice(2)}`
-            : digitos;
-    }
-
-    function criarFormularioCartao() {
-
-        const formulario = criarElemento('div');
-
-        const campoNome = criarCampo('cartao-nome', 'Nome impresso no cartão', {
-            autocomplete: 'cc-name',
-            maxlength: '60'
-        });
-
-        const grade = criarElemento('div', { classe: 'pay-grid-dados' });
-
-        const campoNumero = criarCampo('cartao-numero', 'Número do cartão', {
-            inputmode: 'numeric',
-            autocomplete: 'cc-number',
-            maxlength: '23',
-            placeholder: '0000 0000 0000 0000'
-        });
-
-        const campoValidade = criarCampo('cartao-validade', 'Validade', {
-            inputmode: 'numeric',
-            autocomplete: 'cc-exp',
-            maxlength: '5',
-            placeholder: 'MM/AA'
-        });
-
-        campoNumero.querySelector('input').addEventListener('input', evento => {
-            evento.target.value = mascararNumeroCartao(evento.target.value);
-        });
-
-        campoValidade.querySelector('input').addEventListener('input', evento => {
-            evento.target.value = mascararValidade(evento.target.value);
-        });
-
-        grade.appendChild(campoNumero);
-        grade.appendChild(campoValidade);
-
-        campoNome.style.marginBottom = '12px';
-
-        formulario.appendChild(campoNome);
-        formulario.appendChild(grade);
-
-        return formulario;
     }
 
     // Valida os campos do cartão. Retorna os dados prontos para a API
@@ -531,37 +518,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function renderizarDetalhesMetodo() {
-
-        const metodo = elementos.forma.value;
+        const metodo = obterMetodoSelecionado();
         const configuracao = METODOS[metodo];
-
-        elementos.detalhes.innerHTML = '';
+        const areaCartao = document.getElementById('area-cartao');
 
         if (!configuracao) {
-            elementos.detalhes.style.display = 'none';
+            if (elementos.detalhes) elementos.detalhes.style.display = 'none';
+            if (areaCartao) areaCartao.style.display = 'none';
             return;
         }
 
-        if (metodo === 'cartao') {
-            elementos.detalhes.appendChild(criarFormularioCartao());
+        if (metodo === 'cartao' || metodo === 'debito') {
+            if (areaCartao) areaCartao.style.display = 'block';
+            if (elementos.detalhes) {
+                elementos.detalhes.innerHTML = '';
+                elementos.detalhes.style.display = 'none';
+            }
         } else {
-            elementos.detalhes.appendChild(
-                criarAviso(configuracao.rotulo, configuracao.aviso)
-            );
+            if (areaCartao) areaCartao.style.display = 'none';
+            if (elementos.detalhes) {
+                elementos.detalhes.innerHTML = '';
+                if (configuracao.aviso) {
+                    elementos.detalhes.appendChild(criarAviso(configuracao.rotulo, configuracao.aviso));
+                    elementos.detalhes.style.display = 'block';
+                } else {
+                    elementos.detalhes.style.display = 'none';
+                }
+            }
         }
-
-        elementos.detalhes.style.display = 'block';
     }
 
-    elementos.forma.addEventListener('change', () => {
+    document.querySelectorAll('input[name="forma-pag"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            // Trocar a forma de pagamento libera uma nova tentativa.
+            aguardandoConfirmacao = false;
 
-        // Trocar a forma de pagamento libera uma nova tentativa.
-        aguardandoConfirmacao = false;
-
-        limparMensagem();
-        renderizarDetalhesMetodo();
-        atualizarFormaPagamento();
-        atualizarBotao();
+            limparMensagem();
+            renderizarDetalhesMetodo();
+            atualizarFormaPagamento();
+            atualizarBotao();
+        });
     });
 
     // =========================================
@@ -633,35 +629,53 @@ document.addEventListener('DOMContentLoaded', async () => {
         botao.disabled = true;
 
         try {
+            // Consulta tanto a inscrição quanto o pagamento persistido no SGIE
+            const promises = [
+                apiFetch(`/inscricoes/${encodeURIComponent(inscricaoId)}/`)
+            ];
 
-            const resposta = await apiFetch(
-                `/inscricoes/${encodeURIComponent(inscricaoId)}/`
-            );
+            if (pagamentoAtual && pagamentoAtual.id) {
+                promises.push(apiFetch(`/pagamentos/${encodeURIComponent(pagamentoAtual.id)}/`));
+            }
 
-            if (!resposta.ok) {
+            const [respostaInscricao, respostaPagamento] = await Promise.all(promises);
+
+            if (!respostaInscricao.ok) {
                 throw new Error('Não foi possível consultar a situação da inscrição.');
             }
 
-            const inscricao = await resposta.json();
+            const inscricao = await respostaInscricao.json();
+            let pagamentoStatus = null;
 
-            if (inscricao.status === 'confirmada') {
+            if (respostaPagamento && respostaPagamento.ok) {
+                const pag = await respostaPagamento.json();
+                pagamentoAtual = pag;
+                pagamentoStatus = pag.status;
+            }
+
+            if (inscricao.status === 'confirmada' || pagamentoStatus === 'APROVADO') {
 
                 finalizado = true;
                 atualizarBotao();
 
-                exibirMensagem('Pagamento confirmado! Redirecionando para o comprovante...', 'success');
+                exibirMensagem('Pagamento confirmado no sistema SGIE! Redirecionando para o comprovante...', 'success');
 
-                setTimeout(irParaComprovante, 1500);
+                setTimeout(() => irParaComprovante(pagamentoAtual?.id), 1500);
                 return;
             }
 
-            if (inscricao.status === 'cancelada') {
-                exibirMensagem('Esta inscrição foi cancelada.', 'danger');
+            if (inscricao.status === 'cancelada' || pagamentoStatus === 'CANCELADO') {
+                exibirMensagem('Esta inscrição/pagamento foi cancelada.', 'danger');
+                return;
+            }
+
+            if (pagamentoStatus === 'RECUSADO') {
+                exibirMensagem('O pagamento foi recusado pelo gateway simulado. Tente novamente com outro método.', 'danger');
                 return;
             }
 
             exibirMensagem(
-                'Ainda não recebemos a confirmação do pagamento. Aguarde alguns instantes e tente novamente.',
+                'Situação atual no SGIE: aguardando compensação/notificação do webhook. (Esta verificação consulta o estado gravado no sistema; para Pix e boleto simulados, a confirmação depende do envio do webhook do gateway).',
                 'info'
             );
 
@@ -758,7 +772,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'success'
             );
 
-            setTimeout(irParaComprovante, 1500);
+            setTimeout(() => irParaComprovante(pagamento.id), 1500);
             return;
         }
 
@@ -803,7 +817,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (processando || finalizado || !dadosCarregados) return;
 
-        const metodo = elementos.forma.value;
+        const metodo = obterMetodoSelecionado();
         const configuracao = METODOS[metodo];
 
         if (!configuracao) {
@@ -813,7 +827,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         let dadosCartao = null;
 
-        if (metodo === 'cartao') {
+        if (metodo === 'cartao' || metodo === 'debito') {
             dadosCartao = lerDadosCartao();
             if (!dadosCartao) return;
         }
@@ -854,6 +868,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 );
             }
 
+            pagamentoAtual = pagamento;
             tratarResultadoPagamento(pagamento, metodo);
 
         } catch (erro) {

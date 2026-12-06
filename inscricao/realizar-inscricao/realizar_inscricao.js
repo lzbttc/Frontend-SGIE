@@ -63,27 +63,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         evento = await response.json();
 
-        // Consulta lista de espera
-        let listaEsperaCount = 0;
-        try {
-            const respEspera = await apiFetch(`/eventos/${eventoId}/inscritos/?status=lista_espera`);
-            if (respEspera.ok) {
-                const listaEspera = await respEspera.json();
-                listaEsperaCount = Array.isArray(listaEspera) ? listaEspera.length : 0;
-            }
-        } catch {
-            // Silencioso se não tiver permissão para ver lista
-        }
-
         // Atualiza cabeçalho da página
         const elEventoTitulo = document.getElementById('evento-titulo');
         if (elEventoTitulo) elEventoTitulo.textContent = `Inscrição: ${evento.nome}`;
 
         const elEventoSubtitulo = document.getElementById('evento-subtitulo');
         if (elEventoSubtitulo) {
-            const dataFmt = formatarData(evento.data);
-            const horaFmt = formatarHora(evento.hora_inicio);
-            elEventoSubtitulo.textContent = `${evento.nome} • ${dataFmt} às ${horaFmt} • ${evento.local}`;
+            elEventoSubtitulo.textContent = evento.nome;
         }
 
         // Atualiza comprovante (obrigatório / opcional / oculto)
@@ -99,10 +85,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (inputComprovante) inputComprovante.required = false;
         }
 
+        // Cálculo defensivo de vagas disponíveis
+        let vagasDisp = null;
+        if (typeof evento.vagas_disponiveis === 'number') {
+            vagasDisp = evento.vagas_disponiveis;
+        } else if (typeof evento.capacidade === 'number' && typeof evento.vagas_ocupadas === 'number') {
+            vagasDisp = Math.max(0, evento.capacidade - evento.vagas_ocupadas);
+        }
+
         // Atualiza card de prévia lateral
         const prevStatus = document.getElementById('preview-status');
         if (prevStatus) {
-            if (evento.vagas_disponiveis === 0) {
+            if (vagasDisp === 0) {
                 prevStatus.textContent = 'Fila de Espera';
             } else {
                 prevStatus.textContent = evento.status_display || evento.status || 'Inscrições abertas';
@@ -112,6 +106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const prevPreco = document.getElementById('preview-preco');
         if (prevPreco) {
             prevPreco.textContent = evento.e_gratuito ? 'Gratuito' : formatarMoeda(evento.preco);
+            prevPreco.classList.toggle('free', Boolean(evento.e_gratuito));
         }
 
         const prevCat = document.getElementById('preview-categoria');
@@ -146,10 +141,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const prevVagas = document.getElementById('preview-vagas');
         if (prevVagas) {
-            if (evento.vagas_disponiveis === 0) {
-                prevVagas.textContent = `Vagas esgotadas (${listaEsperaCount} na fila)`;
+            if (vagasDisp === 0) {
+                prevVagas.textContent = 'Vagas esgotadas (Lista de espera)';
+            } else if (vagasDisp !== null && vagasDisp !== undefined) {
+                prevVagas.textContent = `${vagasDisp} vaga(s) restante(s)`;
+            } else if (evento.capacidade) {
+                prevVagas.textContent = `Capacidade: ${evento.capacidade} vagas`;
             } else {
-                prevVagas.textContent = `${evento.vagas_disponiveis} vaga(s) restante(s)`;
+                prevVagas.textContent = 'Vagas abertas';
             }
         }
 
@@ -160,7 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const btnSubmitTexto = document.getElementById('texto-btn-submit');
         if (btnSubmitTexto) {
-            if (evento.vagas_disponiveis === 0) {
+            if (vagasDisp === 0) {
                 btnSubmitTexto.textContent = 'Entrar na Lista de Espera';
             } else {
                 btnSubmitTexto.textContent = 'Confirmar e Realizar Inscrição';
