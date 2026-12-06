@@ -237,7 +237,7 @@ function renderizarTabelaGestao(lista) {
         const titulo = escapeHtml(sub.titulo || 'Sem título');
         const autor = escapeHtml(sub.autor_nome || 'Autor');
         const area = escapeHtml(sub.area_nome || (sub.area && sub.area.nome) || 'Área Geral');
-        const avaliadorNome = escapeHtml(sub.avaliador_nome || 'Avaliador não atribuído');
+        const avaliadorNome = escapeHtml(sub.atribuicao_avaliacao?.avaliador_nome || sub.avaliador_nome || 'Avaliador não atribuído');
         const dataFmt = fmt ? fmt.formatarData(sub.criado_em) : (sub.criado_em || '—');
         const statusBadge = getStatusBadge(sub.status);
 
@@ -348,6 +348,8 @@ function renderizarPainelCuradoria(sub) {
 
 async function sortearAvaliador(uuid) {
     clearAlert('mensagem-alerta');
+    const btnSortear = document.getElementById('btn-sortear-avaliador');
+    if (btnSortear) btnSortear.disabled = true;
     try {
         const resp = await apiFetch(`/submissoes/${encodeURIComponent(uuid)}/sortear_avaliador/`, {
             method: 'POST'
@@ -355,18 +357,20 @@ async function sortearAvaliador(uuid) {
 
         const dados = await resp.json().catch(() => ({}));
 
-        if (!resp.ok) {
-            showAlert('mensagem-alerta', dados.detail || 'Não foi possível sortear avaliador.', 'danger');
+        if (!resp.ok || !dados.avaliador) {
+            showAlert('mensagem-alerta', dados.detail || 'Não foi possível sortear avaliador. Verifique se há avaliadores ativos vinculados ao evento.', 'danger');
             return;
         }
 
-        showAlert('mensagem-alerta', dados.detail || 'Avaliador sorteado e atribuído com sucesso!', 'success');
+        showAlert('mensagem-alerta', `Avaliador ${dados.avaliador_nome || ''} sorteado e atribuído com sucesso!`, 'success');
         await carregarSubmissoesDoEvento(_eventoAtual.id);
         window.selecionarTrabalhoCuradoria(uuid);
 
     } catch (e) {
         console.error('[gestao_submissoes] Erro ao sortear avaliador:', e);
         showAlert('mensagem-alerta', 'Erro de conexão com o servidor.', 'danger');
+    } finally {
+        if (btnSortear) btnSortear.disabled = false;
     }
 }
 

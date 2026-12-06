@@ -1,6 +1,6 @@
 /* SGIE — submissao/minhas-submissoes/minhas_submissoes.js
  * Lista de submissões acadêmicas do autor.
- * Endpoint: GET /submissoes/
+ * Endpoint: GET /submissoes/?minhas_submissoes=true
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -35,7 +35,7 @@ async function carregarSubmissoes() {
     if (!tbody) return;
 
     try {
-        const resp = await apiFetch('/submissoes/');
+        const resp = await apiFetch('/submissoes/?minhas_submissoes=true');
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
             tbody.innerHTML = `<tr><td class="state-error" colspan="6">${err.detail || 'Não foi possível carregar suas submissões.'}</td></tr>`;

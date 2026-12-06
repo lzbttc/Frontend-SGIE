@@ -31,6 +31,7 @@ function resolverUrlApi() {
 
         // Produção (Vercel / GitHub Pages)
         return 'https://sgie-api-tdb5.onrender.com/api/sgie/v1';
+        //return 'http://127.0.0.1:8000/api/sgie/v1';
     }
     return 'http://127.0.0.1:8000/api/sgie/v1';
 }

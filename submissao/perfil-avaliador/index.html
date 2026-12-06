@@ -29,7 +29,12 @@
 
             <div id="mensagem-alerta" hidden></div>
 
-            <div class="stack lg">
+            <nav class="tabs mt-4" aria-label="Seções do perfil de avaliador">
+                <a class="tab is-active" href="#painel-aba-perfil" data-aba="perfil" aria-current="page">Meu perfil</a>
+                <a class="tab" href="#painel-aba-atribuicoes" data-aba="atribuicoes">Submissões atribuídas <span class="count" id="contador-atribuicoes" hidden>0</span></a>
+            </nav>
+
+            <div id="painel-aba-perfil" class="stack lg mt-4">
 
                 <div id="carregando-perfil"></div>
 
@@ -103,6 +108,12 @@
                     </div>
                 </form>
             </div>
+
+            <section id="painel-aba-atribuicoes" class="stack lg mt-4" hidden aria-label="Submissões atribuídas">
+                <div id="lista-atribuicoes" class="stack">
+                    <div class="card empty"><p>As submissões atribuídas a você aparecerão aqui.</p></div>
+                </div>
+            </section>
         </div>
     </main>
 
