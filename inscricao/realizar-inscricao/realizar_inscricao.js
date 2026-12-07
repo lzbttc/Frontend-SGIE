@@ -44,7 +44,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const elCpf = document.getElementById('usuario-cpf');
         if (elCpf) {
-            elCpf.textContent = user.cpf ? mascaraCPF(user.cpf) : 'Não informado';
+            const digitosCpf = String(user.cpf_formatado || user.cpf || '').replace(/\D/g, '');
+            elCpf.textContent = digitosCpf.length === 11
+                ? `***.${digitosCpf.slice(3, 6)}.${digitosCpf.slice(6, 9)}-**`
+                : 'Não informado';
         }
 
         const elTipo = document.getElementById('usuario-tipo');
