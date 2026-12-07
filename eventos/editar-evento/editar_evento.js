@@ -84,6 +84,8 @@ function configurarFormulario(ev) {
     const campoNome = document.getElementById('campo-nome');
     const campoDescricao = document.getElementById('campo-descricao');
     const campoCategoria = document.getElementById('campo-categoria');
+    const campoCategoriaPersonalizada = document.getElementById('campo-categoria-personalizada');
+    const blocoCategoriaPersonalizada = document.getElementById('bloco-categoria-personalizada');
     const campoModalidade = document.getElementById('campo-modalidade');
     const campoVisibilidade = document.getElementById('campo-visibilidade');
     const campoData = document.getElementById('campo-data');
@@ -92,6 +94,9 @@ function configurarFormulario(ev) {
     const campoLocalTipo = document.getElementById('campo-local-tipo');
     const campoLocal = document.getElementById('campo-local');
     const campoCapacidade = document.getElementById('campo-capacidade');
+    const campoGratuito = document.getElementById('campo-gratuito');
+    const campoPreco = document.getElementById('campo-preco');
+    const blocoPreco = document.getElementById('bloco-preco');
     const campoProgramacao = document.getElementById('campo-programacao');
     const contadorDescricao = document.getElementById('contador-descricao');
     const feedbackCap = document.getElementById('texto-capitalizacao');
@@ -100,15 +105,49 @@ function configurarFormulario(ev) {
     campoNome.value = ev.nome || '';
     campoDescricao.value = ev.descricao || '';
     if (ev.categoria) campoCategoria.value = ev.categoria;
+    if (campoCategoriaPersonalizada) campoCategoriaPersonalizada.value = ev.categoria_personalizada || '';
     if (ev.modalidade) campoModalidade.value = ev.modalidade;
     if (ev.visibilidade) campoVisibilidade.value = ev.visibilidade;
     if (ev.data) campoData.value = ev.data.split('T')[0];
     if (ev.hora_inicio) campoHoraInicio.value = ev.hora_inicio.slice(0, 5);
     if (ev.hora_fim) campoHoraFim.value = ev.hora_fim.slice(0, 5);
-    if (ev.local_tipo) campoLocalTipo.value = ev.local_tipo;
+    if (ev.local_tipo) {
+        const tiposLegados = {
+            'Sala de Aula': 'Sala',
+            Anfiteatro: 'Auditório',
+            'Espaço Aberto': 'Outro',
+            'Plataforma Virtual': 'Outro'
+        };
+        const tipoNormalizado = tiposLegados[ev.local_tipo] || ev.local_tipo;
+        campoLocalTipo.value = tipoNormalizado;
+        const avisoTipoLegado = document.getElementById('aviso-tipo-local-legado');
+        if (tiposLegados[ev.local_tipo] && avisoTipoLegado) {
+            avisoTipoLegado.textContent = `O tipo antigo “${ev.local_tipo}” foi convertido para “${tipoNormalizado}”, aceito atualmente.`;
+            avisoTipoLegado.style.display = 'block';
+        }
+    }
     campoLocal.value = ev.local || '';
     campoCapacidade.value = ev.capacidade || 250;
+    campoGratuito.checked = ev.e_gratuito !== false;
+    campoPreco.value = ev.preco ?? '';
     campoProgramacao.value = ev.programacao_geral || '';
+
+    function atualizarCategoriaPersonalizada() {
+        const outro = campoCategoria.value === 'Outro';
+        if (blocoCategoriaPersonalizada) blocoCategoriaPersonalizada.style.display = outro ? 'block' : 'none';
+        if (campoCategoriaPersonalizada) campoCategoriaPersonalizada.required = outro;
+    }
+    campoCategoria.addEventListener('change', atualizarCategoriaPersonalizada);
+    atualizarCategoriaPersonalizada();
+
+    function atualizarCampoPreco() {
+        const gratuito = campoGratuito.checked;
+        blocoPreco.style.display = gratuito ? 'none' : 'block';
+        campoPreco.disabled = gratuito;
+        campoPreco.required = !gratuito;
+    }
+    campoGratuito.addEventListener('change', atualizarCampoPreco);
+    atualizarCampoPreco();
 
     // Elementos de Prévia
     const prevStatus = document.getElementById('preview-status');
@@ -198,6 +237,11 @@ function configurarFormulario(ev) {
 
         if (prevCategoria) prevCategoria.textContent = (campoCategoria.value || 'Evento').toUpperCase();
         if (prevModalidade) prevModalidade.textContent = campoModalidade.value || 'Presencial';
+        if (prevPreco) {
+            prevPreco.textContent = campoGratuito.checked
+                ? 'Gratuito'
+                : (formatarMoeda ? formatarMoeda(campoPreco.value || 0) : `R$ ${campoPreco.value || '0,00'}`);
+        }
 
         const containerVirtual = document.getElementById('container-transmissao-virtual');
         if (containerVirtual) {
@@ -229,6 +273,7 @@ function configurarFormulario(ev) {
     campoHoraInicio.addEventListener('change', atualizarPrevia);
     campoHoraFim.addEventListener('change', atualizarPrevia);
     campoCapacidade.addEventListener('input', atualizarPrevia);
+    campoPreco.addEventListener('input', atualizarPrevia);
 
     atualizarPrevia();
 
@@ -250,11 +295,14 @@ function configurarFormulario(ev) {
             if (nome) campoNome.value = nome;
             const descricao = campoDescricao.value.trim();
             const categoria = campoCategoria.value;
+            const categoriaPersonalizada = campoCategoriaPersonalizada?.value.trim() || '';
             const modalidade = campoModalidade.value;
             const visibilidade = campoVisibilidade.value;
             const localTipo = campoLocalTipo.value;
             const local = campoLocal.value.trim();
             const capacidade = parseInt(campoCapacidade.value, 10);
+            const eGratuito = campoGratuito.checked;
+            const precoNumerico = Number(campoPreco.value);
             const programacaoGeral = campoProgramacao ? campoProgramacao.value.trim() : '';
 
             if (!nome || !descricao || !local || !capacidade) {
@@ -263,15 +311,32 @@ function configurarFormulario(ev) {
                 return;
             }
 
+            if (!eGratuito && (!Number.isFinite(precoNumerico) || precoNumerico <= 0)) {
+                showAlert('mensagem-alerta', 'Informe um valor maior que zero para um evento pago.', 'danger');
+                campoPreco.focus();
+                if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.style.opacity = '1'; }
+                return;
+            }
+
+            if (categoria === 'Outro' && !categoriaPersonalizada) {
+                showAlert('mensagem-alerta', 'Informe a categoria do evento.', 'danger');
+                campoCategoriaPersonalizada?.focus();
+                if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.style.opacity = '1'; }
+                return;
+            }
+
             const payload = {
                 nome,
                 descricao,
                 categoria,
+                categoria_personalizada: categoriaPersonalizada,
                 modalidade,
                 visibilidade,
                 local_tipo: localTipo,
                 local,
                 capacidade,
+                e_gratuito: eGratuito,
+                preco: eGratuito ? '0.00' : precoNumerico.toFixed(2),
                 programacao_geral: programacaoGeral,
             };
 

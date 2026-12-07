@@ -12,18 +12,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Atualiza o cabeçalho global padrão do SGIE
     atualizarCabecalhoUsuario('cadastrar-evento');
 
-    // 3. Verificação de permissão de Organizador (Telas restritas)
+    // 3. A API permite criar eventos para qualquer conta autenticada.
     const usuario = typeof window.SGIE_ROLES?.getUsuarioLogado === 'function'
         ? window.SGIE_ROLES.getUsuarioLogado()
         : getUser();
 
     const podeCriar = typeof window.SGIE_ROLES?.podeCriarEvento === 'function'
         ? window.SGIE_ROLES.podeCriarEvento(usuario)
-        : Boolean(usuario && (usuario.eh_organizador || usuario.is_organizador || usuario.acesso_admin || usuario.superusuario));
+        : Boolean(usuario && isAuthenticated());
 
     if (!podeCriar) {
         sessionStorage.setItem('sgie_alerta_redirect', JSON.stringify({
-            mensagem: 'Apenas organizadores homologados ou administradores têm permissão para cadastrar eventos.',
+            mensagem: 'Entre na sua conta para cadastrar um evento.',
             tipo: 'danger'
         }));
         window.location.href = resolveAppUrl('index.html');
@@ -40,6 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const campoNome = document.getElementById('campo-nome');
     const campoDescricao = document.getElementById('campo-descricao');
     const campoCategoria = document.getElementById('campo-categoria');
+    const campoCategoriaPersonalizada = document.getElementById('campo-categoria-personalizada');
+    const blocoCategoriaPersonalizada = document.getElementById('bloco-categoria-personalizada');
     const campoModalidade = document.getElementById('campo-modalidade');
     const campoVisibilidade = document.getElementById('campo-visibilidade');
     const campoData = document.getElementById('campo-data');
@@ -154,6 +156,13 @@ document.addEventListener('DOMContentLoaded', () => {
     campoHoraFim.addEventListener('change', atualizarPrevia);
     campoCapacidade.addEventListener('input', atualizarPrevia);
     campoGratuito.addEventListener('change', atualizarPrevia);
+    function atualizarCategoriaPersonalizada() {
+        const outro = campoCategoria.value === 'Outro';
+        if (blocoCategoriaPersonalizada) blocoCategoriaPersonalizada.style.display = outro ? 'block' : 'none';
+        if (campoCategoriaPersonalizada) campoCategoriaPersonalizada.required = outro;
+    }
+    campoCategoria.addEventListener('change', atualizarCategoriaPersonalizada);
+    atualizarCategoriaPersonalizada();
     campoPreco.addEventListener('input', atualizarPrevia);
 
     if (campoAceitaSubmissao && blocoDatasSubmissao) {
@@ -211,6 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const descricao = campoDescricao.value.trim();
             const categoria = campoCategoria.value;
+            const categoriaPersonalizada = campoCategoriaPersonalizada?.value.trim() || '';
             const modalidade = campoModalidade.value;
             const visibilidade = campoVisibilidade.value;
             const data = campoData.value;
@@ -237,6 +247,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 showAlert('mensagem-alerta', 'Por favor, preencha a descrição acadêmica do evento.', 'danger');
                 campoDescricao.focus();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
+                setSubmitting(false);
+                return;
+            }
+
+            if (categoria === 'Outro' && !categoriaPersonalizada) {
+                showAlert('mensagem-alerta', 'Informe a categoria do evento.', 'danger');
+                campoCategoriaPersonalizada?.focus();
+                setSubmitting(false);
+                return;
+            }
+
+            if (!eGratuito && (!Number.isFinite(Number(campoPreco.value)) || Number(campoPreco.value) <= 0)) {
+                showAlert('mensagem-alerta', 'Informe um valor maior que zero para um evento pago.', 'danger');
+                campoPreco.focus();
                 setSubmitting(false);
                 return;
             }
@@ -284,6 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 nome,
                 descricao,
                 categoria,
+                categoria_personalizada: categoriaPersonalizada,
                 modalidade,
                 visibilidade,
                 data,

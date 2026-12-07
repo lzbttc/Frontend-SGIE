@@ -115,6 +115,10 @@
     function extrairMensagemErro(message) {
         if (!message) return 'Ocorreu um erro inesperado.';
         if (typeof message === 'string') return message;
+        if (Array.isArray(message)) {
+            return message.map(extrairMensagemErro).filter(Boolean).join(' | ')
+                || 'Ocorreu um erro inesperado.';
+        }
         if (typeof message === 'object') {
             if (message.detail) return String(message.detail);
             if (message.mensagem) return String(message.mensagem);
@@ -127,8 +131,11 @@
             // Mapeia erros de campos
             const erros = Object.entries(message)
                 .map(([field, errs]) => {
+                    if (/^\d+$/.test(field)) return extrairMensagemErro(errs);
                     const rotulo = field.replace(/_/g, ' ');
-                    const lista = Array.isArray(errs) ? errs.join(' ') : String(errs);
+                    const lista = Array.isArray(errs)
+                        ? errs.map(extrairMensagemErro).join(' ')
+                        : String(errs);
                     return `${rotulo}: ${lista}`;
                 })
                 .join(' | ');

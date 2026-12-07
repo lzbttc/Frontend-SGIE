@@ -75,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         vencimento: document.getElementById('resumo-vencimento'),
         total: document.getElementById('resumo-total'),
 
+        aceiteTermos: document.getElementById('aceite-termos'),
         botaoPagamento: document.getElementById('btn-ir-pagamento')
     };
 
@@ -273,6 +274,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         elementos.botaoPagamento.disabled = !(
             dadosCarregados &&
             metodoValido &&
+            Boolean(elementos.aceiteTermos?.checked) &&
             !processando &&
             !aguardandoConfirmacao &&
             !finalizado
@@ -286,6 +288,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function definirProcessando(valor) {
         processando = valor;
         document.querySelectorAll('input[name="forma-pag"]').forEach(r => { r.disabled = valor; });
+        if (elementos.aceiteTermos) elementos.aceiteTermos.disabled = valor;
         atualizarBotao();
     }
 
@@ -560,6 +563,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
+    elementos.aceiteTermos?.addEventListener('change', atualizarBotao);
+
     // =========================================
     // COBRANÇA (BACKEND)
     // =========================================
@@ -817,6 +822,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (processando || finalizado || !dadosCarregados) return;
 
+        if (!elementos.aceiteTermos?.checked) {
+            exibirMensagem('É necessário aceitar os termos para continuar.');
+            return;
+        }
+
         const metodo = obterMetodoSelecionado();
         const configuracao = METODOS[metodo];
 
@@ -843,7 +853,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             atualizarTotalDaCobranca(cobrancaAtual);
 
-            const corpo = { metodo: configuracao.api };
+            const corpo = {
+                metodo: configuracao.api,
+                aceite_termos: true
+            };
 
             if (dadosCartao) corpo.dados_cartao = dadosCartao;
 

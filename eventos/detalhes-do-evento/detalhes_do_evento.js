@@ -320,6 +320,7 @@ function renderizarPaginaEvento(ev) {
             }
         }
     }
+    verificarInscricaoExistente(ev.id);
 
     // 5. Descrição do Evento
     const elDescricao = document.getElementById('detalhe-descricao');
@@ -449,6 +450,45 @@ function renderizarPaginaEvento(ev) {
             `;
         }
     }
+}
+
+async function verificarInscricaoExistente(eventoId) {
+    const btnInscrever = document.getElementById('btn-realizar-inscricao');
+    if (!btnInscrever || typeof isAuthenticated !== 'function' || !isAuthenticated()) return;
+
+    try {
+        const response = await apiFetch('/inscricoes/minhas/');
+        if (!response.ok) return;
+        const data = await response.json();
+        const inscricoes = Array.isArray(data) ? data : (Array.isArray(data.results) ? data.results : []);
+        const sideInfo = document.getElementById('sidebar-info-adicional');
+        const inscricao = inscricoes.find((item) => {
+            const inscricaoEventoId = item.evento && typeof item.evento === 'object'
+                ? (item.evento.id ?? item.evento.pk)
+                : item.evento;
+            return String(inscricaoEventoId) === String(eventoId);
+        });
+        if (inscricao) aplicarEstadoInscricaoExistente(btnInscrever, inscricao, sideInfo);
+    } catch (error) {
+        console.warn('Não foi possível verificar a inscrição existente:', error);
+    }
+}
+
+function aplicarEstadoInscricaoExistente(botao, inscricao, informacaoLateral) {
+    if (inscricao.status === 'cancelada') {
+        botao.textContent = 'Inscrição cancelada';
+        botao.className = 'btn btn-secondary disabled';
+        botao.removeAttribute('href');
+        botao.setAttribute('aria-disabled', 'true');
+        if (informacaoLateral) informacaoLateral.textContent = 'Esta inscrição foi cancelada. Não é possível realizar uma nova inscrição para este evento.';
+        return;
+    }
+
+    botao.textContent = 'Ver minha inscrição';
+    botao.className = 'btn btn-secondary';
+    botao.href = '../../inscricao/minhas-inscricoes/index.html';
+    botao.removeAttribute('aria-disabled');
+    if (informacaoLateral) informacaoLateral.textContent = 'Você já possui uma inscrição neste evento.';
 }
 
 async function mudarStatusEvento(id, acao) {

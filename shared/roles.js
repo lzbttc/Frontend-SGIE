@@ -76,26 +76,18 @@
         return null;
     }
 
-    /**
-     * Regra 1.7: podeCriarEvento = organizador homologado ou staff/superusuário.
-     * Organizador contextual não ganha permissão de criar outro evento.
-     */
+    /** A API permite que qualquer conta autenticada crie eventos. */
     function podeCriarEvento(usuario = null) {
+        const u = usuario || getUsuarioLogado();
+        return Boolean(u && isAutenticado());
+    }
+
+    /** A criação liberada a toda conta não torna toda conta gestora de eventos. */
+    function podeAcessarMeusEventos(usuario = null) {
         const u = usuario || getUsuarioLogado();
         if (!u || !isAutenticado()) return false;
         if (u.acesso_admin || u.superusuario || u.is_staff || u.is_superuser) return true;
         if (u.organizador === true || u.is_organizador === true) return true;
-        return false;
-    }
-
-    /**
-     * Regra 1.7: Menu "Meus eventos" visível quando /eventos/meus-eventos/ retornar itens
-     * OU podeCriarEvento.
-     */
-    function podeAcessarMeusEventos(usuario = null) {
-        const u = usuario || getUsuarioLogado();
-        if (!u || !isAutenticado()) return false;
-        if (podeCriarEvento(u)) return true;
         if (u.tem_eventos_organizados === true) return true;
         return false;
     }

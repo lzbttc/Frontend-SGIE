@@ -220,6 +220,18 @@ function renderizarInscricoes(inscricoes, busca = '', statusFiltro = '') {
             `;
         }
 
+        if (insc.status === 'pendente_pagamento' && insc.id && insc.evento) {
+            const paramsPagamento = new URLSearchParams({
+                evento: String(insc.evento.id || insc.evento),
+                inscricao: String(insc.id)
+            });
+            acoesHtml += `
+                <a class="btn btn-primary btn-sm" href="${resolveAppUrl(`pagamentos/pagamento.html?${paramsPagamento.toString()}`)}">
+                    <i class="ic ic-credit-card"></i>Pagar inscrição
+                </a>
+            `;
+        }
+
         if (insc.pode_cancelar) {
             const rotuloCancelar = insc.status === 'lista_espera' ? 'Desistir da Fila' : 'Cancelar Inscrição';
             acoesHtml += `
@@ -245,7 +257,7 @@ function renderizarInscricoes(inscricoes, busca = '', statusFiltro = '') {
                     <p class="small" style="margin: 0 0 4px 0;"><strong>Data da inscrição:</strong> ${formatarDataHora(insc.data_inscricao)}</p>
                     <p class="small" style="margin: 0 0 4px 0;"><strong>Valor:</strong> ${insc.evento_e_gratuito ? 'Gratuito' : formatarMoeda(insc.evento_preco)}</p>
                     <p class="small" style="margin: 0 0 4px 0;"><strong>Dados adicionais:</strong> ${formatarDadosAdicionais(insc.dados_adicionais)}</p>
-                    ${insc.comprovante ? `<p class="small m-0"><a href="${insc.comprovante}" target="_blank" rel="noopener noreferrer">Visualizar comprovante enviado</a></p>` : ''}
+                    ${insc.comprovante ? `<p class="small m-0"><a href="#" data-comprovante-inscricao="${window.SGIE_DOM.escapeHTML(insc.id)}">Visualizar comprovante enviado</a></p>` : ''}
                 </div>
             </div>
             <div class="row" style="gap: 8px; align-items: center;">
@@ -255,7 +267,45 @@ function renderizarInscricoes(inscricoes, busca = '', statusFiltro = '') {
         `;
 
         lista.appendChild(card);
+
+        const linkComprovante = card.querySelector('[data-comprovante-inscricao]');
+        if (linkComprovante) {
+            linkComprovante.addEventListener('click', (event) => {
+                event.preventDefault();
+                abrirComprovanteInscricao(insc.id);
+            });
+        }
     });
+}
+
+async function abrirComprovanteInscricao(inscricaoId) {
+    const janela = window.open('about:blank', '_blank');
+    if (janela) janela.opener = null;
+
+    try {
+        const response = await apiFetch(`/inscricoes/${encodeURIComponent(inscricaoId)}/comprovante/`);
+        if (!response.ok) {
+            throw new Error(response.status === 404
+                ? 'Comprovante não encontrado ou sem permissão para visualizá-lo.'
+                : 'Não foi possível carregar o comprovante enviado.');
+        }
+
+        const arquivoUrl = URL.createObjectURL(await response.blob());
+        if (janela) {
+            janela.location.href = arquivoUrl;
+        } else {
+            const linkDownload = document.createElement('a');
+            linkDownload.href = arquivoUrl;
+            linkDownload.download = 'comprovante-de-vinculo';
+            document.body.appendChild(linkDownload);
+            linkDownload.click();
+            linkDownload.remove();
+        }
+        window.setTimeout(() => URL.revokeObjectURL(arquivoUrl), 120000);
+    } catch (error) {
+        if (janela) janela.close();
+        showAlert('mensagem-alerta', error.message || 'Não foi possível carregar o comprovante enviado.', 'danger');
+    }
 }
 
 function formatarDadosAdicionais(dados) {
