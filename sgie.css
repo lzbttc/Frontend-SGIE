@@ -131,7 +131,8 @@ html, body { margin: 0; padding: 0; border: 0; }
 .label .opt { font-weight: 400; color: var(--muted); }
 .hint { font-size: 13px; color: var(--muted); }
 .error-msg { font-size: 13px; color: var(--danger-ink); font-weight: 600; }
-.input, .select, .textarea { width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.input, .select, .textarea { width: 100%; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.select { overflow: hidden; text-overflow: ellipsis; }
 .input::placeholder, .textarea::placeholder { color: #7a8496; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 168, 104, .2); }
 .input[readonly] { background: var(--bg); color: var(--ink-2); }

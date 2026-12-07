@@ -45,9 +45,23 @@
             D.showAlert('mensagem-alerta', 'Não há avaliadores ativos disponíveis. Peça que a pessoa cadastre o "Perfil de avaliador" no menu da conta.', 'info');
             return;
         }
+        const formatarOpcao = (a) => {
+            const nome = a.usuario_nome || 'Avaliador';
+            const areas = a.areas_nomes || [];
+            if (!areas.length) return { valor: a.id, rotulo: nome };
+            const resumoAreas = areas.length > 2
+                ? `${areas.slice(0, 2).join(', ')} (+${areas.length - 2})`
+                : areas.join(', ');
+            const rotulo = `${nome} — ${resumoAreas}`;
+            return {
+                valor: a.id,
+                rotulo: rotulo.length > 68 ? `${rotulo.slice(0, 65)}...` : rotulo,
+                titulo: `${nome} — ${areas.join(', ')}`,
+            };
+        };
         const v = await D.formulario({
             titulo: 'Vincular avaliador', confirmarTexto: 'Vincular',
-            campos: [{ name: 'avaliador', label: 'Avaliador', tipo: 'select', obrigatorio: true, opcoes: candidatos.map((a) => ({ valor: a.id, rotulo: `${a.usuario_nome || 'Avaliador'}${(a.areas_nomes || []).length ? ' — ' + a.areas_nomes.join(', ') : ''}` })) }],
+            campos: [{ name: 'avaliador', label: 'Avaliador', tipo: 'select', obrigatorio: true, opcoes: candidatos.map(formatarOpcao) }],
             onConfirmar: async (val) => { const x = await D.chamar('/avaliadores-evento/', 'POST', { evento: evento.id, avaliador: val.avaliador }); return x.ok ? undefined : x.erro; },
         });
         if (v) { D.showAlert('mensagem-alerta', 'Avaliador vinculado ao evento.', 'success'); await recarregar(); }
