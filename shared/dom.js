@@ -379,7 +379,7 @@
                     controle = `<textarea class="textarea" ${comum} rows="${c.linhas || 3}"${c.maxLength ? ` maxlength="${Number(c.maxLength)}"` : ''} placeholder="${escapeHTML(c.placeholder || '')}">${escapeHTML(v ?? '')}</textarea>`;
                 } else if (c.tipo === 'select') {
                     const ops = (c.opcoes || []).map((o) =>
-                        `<option value="${escapeHTML(o.valor)}"${String(v ?? '') === String(o.valor) ? ' selected' : ''}>${escapeHTML(o.rotulo)}</option>`).join('');
+                        `<option value="${escapeHTML(o.valor)}"${o.titulo ? ` title="${escapeHTML(o.titulo)}"` : ''}${String(v ?? '') === String(o.valor) ? ' selected' : ''}>${escapeHTML(o.rotulo)}</option>`).join('');
                     controle = `<select class="select" ${comum}>${ops}</select>`;
                 } else {
                     const tipo = c.tipo || 'text';
