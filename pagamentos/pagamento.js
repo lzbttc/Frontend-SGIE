@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         pix: {
             rotulo: 'PIX',
             api: 'PIX',
-            aviso: 'Ao confirmar, será gerado um código PIX "copia e cola" para você pagar no aplicativo do seu banco.'
+            aviso: 'Ao confirmar, o sistema exibirá o código PIX da cobrança. Confira as instruções antes de usá-lo.'
         },
         cartao: {
             rotulo: 'Cartão de crédito',
@@ -706,15 +706,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         elementos.detalhes.innerHTML = '';
 
         const card = criarElemento('section', { classe: 'card stack' });
+        const simulado = pagamento.gateway_nome === 'GatewaySimulado';
 
         card.appendChild(criarAviso(
-            'PIX gerado',
-            'Escaneie o QR Code ou copie o código abaixo para pagar no aplicativo do seu banco. Depois, clique em "Já paguei" para verificar a confirmação.'
+            simulado ? 'PIX de teste gerado' : 'PIX gerado',
+            simulado
+                ? 'Este QR Code é apenas uma simulação e não aceita pagamento real. Use-o para conferir a interface.'
+                : 'Copie o código abaixo para pagar no aplicativo do seu banco. Depois, verifique a confirmação.'
         ));
 
         const qrCode = String(pagamento.qr_code_pix || '').trim();
 
-        if (qrCode) {
+        // O gerador externo recebe o conteúdo do código. Restrinja-o aos
+        // payloads sintéticos do gateway de teste; códigos reais ficam só no campo local.
+        if (qrCode && simulado) {
             const qrBox = criarElemento('div', {
                 classe: 'stack',
                 atributos: { style: 'align-items: center; text-align: center; padding: 8px 0;' }
@@ -722,7 +727,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const qrImg = criarElemento('img', {
                 atributos: {
                     src: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrCode)}`,
-                    alt: 'QR Code PIX para pagamento',
+                    alt: 'QR Code PIX de teste',
                     width: '180',
                     height: '180',
                     style: 'display: block; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; padding: 8px;'
@@ -730,7 +735,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             const qrLegenda = criarElemento('p', {
                 classe: 'small muted m-0',
-                texto: 'Aponte a câmera do app do seu banco para o QR Code acima.'
+                texto: 'Imagem de teste para conferir o QR Code; não efetue pagamento real.'
+            });
+
+            qrImg.addEventListener('error', () => {
+                qrBox.replaceChildren(criarElemento('p', {
+                    classe: 'small muted m-0',
+                    texto: 'Imagem do QR Code indisponível. Use o código copia e cola abaixo para testar a interface.'
+                }));
             });
 
             qrBox.appendChild(qrImg);
@@ -754,7 +766,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         );
 
         acoes.appendChild(
-            criarBotao('Já paguei — verificar pagamento', verificarPagamento, 'btn-primary')
+            criarBotao(simulado ? 'Verificar simulação' : 'Já paguei — verificar pagamento', verificarPagamento, 'btn-primary')
         );
 
         card.appendChild(acoes);
@@ -842,7 +854,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (metodo === 'pix') {
                 exibirInstrucoesPix(pagamento);
-                exibirMensagem('Código PIX gerado. Aguardando o pagamento.', 'info');
+                exibirMensagem(
+                    pagamento.gateway_nome === 'GatewaySimulado'
+                        ? 'Código PIX de teste gerado. Aguardando confirmação simulada.'
+                        : 'Código PIX gerado. Aguardando o pagamento.',
+                    'info'
+                );
                 return;
             }
 
