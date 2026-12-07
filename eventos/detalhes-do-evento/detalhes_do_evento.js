@@ -83,7 +83,7 @@ function mostrarErro(mensagem) {
     }
     const mainContent = document.querySelector('.main') || document.querySelector('.detalhes-do-evento__main');
     if (mainContent) {
-        const secoes = mainContent.querySelectorAll('section, .with-side');
+        const secoes = mainContent.querySelectorAll('.page-head, #painel-gestao-organizador, section, .with-side');
         secoes.forEach(s => { s.style.display = 'none'; });
     }
 }

@@ -511,12 +511,13 @@ async function salvarDadosOrganizador(event) {
             const atualizado = await response.json().catch(() => ({}));
 
             const usuarioAtual = getUser() || {};
+            const perfilOrganizador = {
+                ...(usuarioAtual.perfil_organizador || {}),
+                ...atualizado,
+            };
             setUser({
                 ...usuarioAtual,
-                perfil_organizador: {
-                    ...(usuarioAtual.perfil_organizador || {}),
-                    ...atualizado,
-                },
+                perfil_organizador: perfilOrganizador,
             });
 
             estado.foto = null;
@@ -525,11 +526,21 @@ async function salvarDadosOrganizador(event) {
 
             await carregarPerfil();
 
-            showAlert(
-                'mensagem-alerta',
-                'Dados de organizador enviados com sucesso! Sua solicitação está em análise e aguarda homologação do administrador.',
-                'success'
-            );
+            const usuarioAtualizado = getUser() || usuarioAtual;
+            const perfilAtualizado = usuarioAtualizado.perfil_organizador || perfilOrganizador;
+            const statusHomologacao = String(
+                perfilAtualizado.status_homologacao || perfilAtualizado.status || ''
+            ).toLowerCase();
+            const homologacaoPreservada = usuarioAtualizado.is_organizador === true ||
+                usuarioAtualizado.organizador === true ||
+                perfilAtualizado.homologado === true ||
+                statusHomologacao === 'homologado' ||
+                statusHomologacao === 'aprovado';
+            const mensagemSucesso = homologacaoPreservada
+                ? 'Dados de organizador atualizados com sucesso. Sua homologação foi preservada.'
+                : 'Dados de organizador salvos com sucesso.';
+
+            showAlert('mensagem-alerta', mensagemSucesso, 'success');
         } else {
             showAlert('mensagem-alerta', await lerErro(response), 'danger');
         }
