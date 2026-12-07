@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectEvento) {
         selectEvento.addEventListener('change', (e) => {
             eventoSelecionadoId = e.target.value || null;
+            atualizarLinkEditarEvento(eventoSelecionadoId);
             if (eventoSelecionadoId) {
                 history.replaceState(null, '', `?evento=${encodeURIComponent(eventoSelecionadoId)}`);
             }
@@ -159,10 +160,19 @@ async function carregarMeusEventos() {
                 `;
             }
         }
+        atualizarLinkEditarEvento(select.value);
         if (window.SGIE_EVENTO_TABS && select.value) window.SGIE_EVENTO_TABS.atualizar(select.value);
     } catch (error) {
         showAlert('mensagem-alerta', 'Erro de conexão com o servidor do SGIE.', 'danger');
     }
+}
+
+function atualizarLinkEditarEvento(eventoId) {
+    const link = document.getElementById('btn-link-editar');
+    if (!link) return;
+    link.href = eventoId
+        ? `../../eventos/editar-evento/index.html?id=${encodeURIComponent(eventoId)}`
+        : '../../eventos/editar-evento/index.html';
 }
 
 async function carregarParticipantes() {
