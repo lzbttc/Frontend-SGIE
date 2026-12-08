@@ -152,3 +152,13 @@ test('PATCH do perfil organizador homologado confirma atualização sem anunciar
   assert.match(alertCalls[0][1], /homologação foi preservada/i);
   assert.doesNotMatch(alertCalls[0][1], /aguarda homologação|em análise/i);
 });
+
+test('avatar circular centraliza iniciais horizontal e verticalmente mesmo com display inline-flex', () => {
+  const css = read('sgie.css');
+  const match = css.match(/^\.avatar\s*\{([^}]+)\}/m);
+  assert.ok(match, 'regra .avatar deve existir em sgie.css');
+  const rule = match[1];
+  assert.match(rule, /display:\s*inline-flex\b/);
+  assert.match(rule, /align-items:\s*center\b/);
+  assert.match(rule, /justify-content:\s*center\b/);
+});

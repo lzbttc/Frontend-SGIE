@@ -95,7 +95,7 @@ html, body { margin: 0; padding: 0; border: 0; }
 .nav-link:hover { background: var(--bg); }
 .nav-link.is-active { color: var(--primary-ink); background: var(--primary-soft); }
 .nav-user { display: flex; align-items: center; gap: 8px; flex: none; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; font-size: 13px; display: grid; place-items: center; flex: none; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; flex: none; }
 .avatar.lg { width: 72px; height: 72px; font-size: 24px; }
 .menu { position: relative; }
 .menu > summary { list-style: none; cursor: pointer; }
