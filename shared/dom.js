@@ -115,6 +115,10 @@
     function extrairMensagemErro(message) {
         if (!message) return 'Ocorreu um erro inesperado.';
         if (typeof message === 'string') return message;
+        if (Array.isArray(message)) {
+            return message.map(extrairMensagemErro).filter(Boolean).join(' | ')
+                || 'Ocorreu um erro inesperado.';
+        }
         if (typeof message === 'object') {
             if (message.detail) return String(message.detail);
             if (message.mensagem) return String(message.mensagem);
@@ -127,8 +131,11 @@
             // Mapeia erros de campos
             const erros = Object.entries(message)
                 .map(([field, errs]) => {
+                    if (/^\d+$/.test(field)) return extrairMensagemErro(errs);
                     const rotulo = field.replace(/_/g, ' ');
-                    const lista = Array.isArray(errs) ? errs.join(' ') : String(errs);
+                    const lista = Array.isArray(errs)
+                        ? errs.map(extrairMensagemErro).join(' ')
+                        : String(errs);
                     return `${rotulo}: ${lista}`;
                 })
                 .join(' | ');
@@ -372,7 +379,7 @@
                     controle = `<textarea class="textarea" ${comum} rows="${c.linhas || 3}"${c.maxLength ? ` maxlength="${Number(c.maxLength)}"` : ''} placeholder="${escapeHTML(c.placeholder || '')}">${escapeHTML(v ?? '')}</textarea>`;
                 } else if (c.tipo === 'select') {
                     const ops = (c.opcoes || []).map((o) =>
-                        `<option value="${escapeHTML(o.valor)}"${String(v ?? '') === String(o.valor) ? ' selected' : ''}>${escapeHTML(o.rotulo)}</option>`).join('');
+                        `<option value="${escapeHTML(o.valor)}"${o.titulo ? ` title="${escapeHTML(o.titulo)}"` : ''}${String(v ?? '') === String(o.valor) ? ' selected' : ''}>${escapeHTML(o.rotulo)}</option>`).join('');
                     controle = `<select class="select" ${comum}>${ops}</select>`;
                 } else {
                     const tipo = c.tipo || 'text';

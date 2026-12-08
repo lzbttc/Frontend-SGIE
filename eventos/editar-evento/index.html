@@ -127,6 +127,10 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="field" id="bloco-categoria-personalizada" style="display: none; max-width: 520px;">
+                            <label class="label" for="campo-categoria-personalizada">Informe a categoria <span class="text-danger">*</span></label>
+                            <input class="input" type="text" id="campo-categoria-personalizada" maxlength="100" />
+                        </div>
                     </div>
                 </section>
 
@@ -159,13 +163,11 @@
                                 <label class="label" for="campo-local-tipo">Tipo de espaço</label>
                                 <select class="select" id="campo-local-tipo">
                                     <option value="Auditório">Auditório</option>
-                                    <option value="Sala de Aula">Sala de Aula</option>
+                                    <option value="Sala">Sala</option>
                                     <option value="Laboratório">Laboratório</option>
-                                    <option value="Anfiteatro">Anfiteatro</option>
-                                    <option value="Espaço Aberto">Espaço Aberto</option>
-                                    <option value="Plataforma Virtual">Plataforma Virtual</option>
                                     <option value="Outro">Outro</option>
                                 </select>
+                                <span class="hint" id="aviso-tipo-local-legado" style="display: none;"></span>
                             </div>
                             <div class="field">
                                 <label class="label" for="campo-local">Local / Endereço <span class="text-danger">*</span></label>
@@ -197,6 +199,20 @@
                         <label class="label" for="campo-capacidade">Capacidade máxima <span class="text-danger">*</span></label>
                         <input class="input" type="number" id="campo-capacidade" min="1" max="10000" required />
                         <span class="hint">De 1 a 10.000 vagas.</span>
+                    </div>
+                    <div class="stack mt-4">
+                        <label class="check">
+                            <input type="checkbox" id="campo-gratuito" checked />
+                            <div>
+                                <b>Evento gratuito</b>
+                                <span>Desmarque para cobrar taxa de inscrição dos participantes.</span>
+                            </div>
+                        </label>
+                        <div class="field" id="bloco-preco" style="display: none; max-width: 320px;">
+                            <label class="label" for="campo-preco">Valor da inscrição (R$)</label>
+                            <input class="input" type="number" id="campo-preco" min="0.01" step="0.01" placeholder="0,00" />
+                            <span class="hint">Informe o preço antes de salvar um evento pago.</span>
+                        </div>
                     </div>
                 </section>
 

@@ -309,32 +309,50 @@ function definirFoto(url) {
     const iniciaisEl = $('foto-iniciais');
     const check = $('foto-check');
     const badge = $('foto-badge');
+    const btnRemover = $('btn-remover-foto');
 
     if (url) {
-        img.src = url;
-        img.hidden = false;
-        iniciaisEl.hidden = true;
-        check.hidden = false;
-        badge.hidden = false;
+        if (img) {
+            img.src = url;
+            img.hidden = false;
+            img.style.display = 'block';
+        }
+        if (iniciaisEl) {
+            iniciaisEl.hidden = true;
+            iniciaisEl.style.display = 'none';
+        }
+        if (check) check.hidden = false;
+        if (badge) badge.hidden = false;
+        if (btnRemover) btnRemover.style.display = 'inline-flex';
     } else {
-        img.removeAttribute('src');
-        img.hidden = true;
-        iniciaisEl.hidden = false;
-        iniciaisEl.textContent = iniciais(estado.nomeExibicao);
-        check.hidden = true;
-        badge.hidden = true;
+        if (img) {
+            img.removeAttribute('src');
+            img.hidden = true;
+            img.style.display = 'none';
+        }
+        if (iniciaisEl) {
+            iniciaisEl.hidden = false;
+            iniciaisEl.style.display = 'inline-flex';
+            iniciaisEl.textContent = iniciais(estado.nomeExibicao);
+        }
+        if (check) check.hidden = true;
+        if (badge) badge.hidden = true;
+        if (btnRemover) btnRemover.style.display = 'none';
     }
 }
 
 function definirBanner(url) {
     const img = $('banner-preview');
+    if (!img) return;
 
     if (url) {
         img.src = url;
         img.hidden = false;
+        img.style.display = 'block';
     } else {
         img.removeAttribute('src');
         img.hidden = true;
+        img.style.display = 'none';
     }
 }
 
@@ -511,12 +529,13 @@ async function salvarDadosOrganizador(event) {
             const atualizado = await response.json().catch(() => ({}));
 
             const usuarioAtual = getUser() || {};
+            const perfilOrganizador = {
+                ...(usuarioAtual.perfil_organizador || {}),
+                ...atualizado,
+            };
             setUser({
                 ...usuarioAtual,
-                perfil_organizador: {
-                    ...(usuarioAtual.perfil_organizador || {}),
-                    ...atualizado,
-                },
+                perfil_organizador: perfilOrganizador,
             });
 
             estado.foto = null;
@@ -525,11 +544,21 @@ async function salvarDadosOrganizador(event) {
 
             await carregarPerfil();
 
-            showAlert(
-                'mensagem-alerta',
-                'Dados de organizador enviados com sucesso! Sua solicitação está em análise e aguarda homologação do administrador.',
-                'success'
-            );
+            const usuarioAtualizado = getUser() || usuarioAtual;
+            const perfilAtualizado = usuarioAtualizado.perfil_organizador || perfilOrganizador;
+            const statusHomologacao = String(
+                perfilAtualizado.status_homologacao || perfilAtualizado.status || ''
+            ).toLowerCase();
+            const homologacaoPreservada = usuarioAtualizado.is_organizador === true ||
+                usuarioAtualizado.organizador === true ||
+                perfilAtualizado.homologado === true ||
+                statusHomologacao === 'homologado' ||
+                statusHomologacao === 'aprovado';
+            const mensagemSucesso = homologacaoPreservada
+                ? 'Dados de organizador atualizados com sucesso. Sua homologação foi preservada.'
+                : 'Dados de organizador salvos com sucesso.';
+
+            showAlert('mensagem-alerta', mensagemSucesso, 'success');
         } else {
             showAlert('mensagem-alerta', await lerErro(response), 'danger');
         }

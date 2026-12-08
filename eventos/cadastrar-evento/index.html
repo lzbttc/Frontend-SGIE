@@ -37,11 +37,11 @@
             <!-- Mensagem de Alerta Dinâmica -->
             <div id="mensagem-alerta" style="display: none; margin-bottom: 20px;"></div>
 
-            <!-- Banner de Aviso de Perfil de Organizador -->
+            <!-- Espaço reservado para avisos de cadastro -->
             <div id="banner-aviso-organizador" class="alert alert-warning" style="display: none; margin-bottom: 20px;">
                 <div>
-                    <b>Atenção: Perfil de Organizador Necessário</b>
-                    <p class="mt-1">A criação de eventos é permitida para organizadores homologados. Acesse <a href="../../usuarios/perfil/perfil.html" style="font-weight: 700; text-decoration: underline;">Meu Perfil</a> para solicitar homologação.</p>
+                    <b>Cadastro de evento</b>
+                    <p class="mt-1">O evento pode iniciar como rascunho ou configuração, conforme os dados enviados.</p>
                 </div>
             </div>
 
@@ -105,6 +105,10 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="field" id="bloco-categoria-personalizada" style="display: none; max-width: 520px;">
+                            <label class="label" for="campo-categoria-personalizada">Informe a categoria <span class="text-danger">*</span></label>
+                            <input class="input" type="text" id="campo-categoria-personalizada" maxlength="100" />
+                        </div>
                     </div>
                 </section>
 
@@ -136,11 +140,8 @@
                                 <label class="label" for="campo-local-tipo">Tipo de espaço</label>
                                 <select class="select" id="campo-local-tipo">
                                     <option value="Auditório">Auditório</option>
-                                    <option value="Sala de Aula">Sala de Aula</option>
+                                    <option value="Sala">Sala</option>
                                     <option value="Laboratório">Laboratório</option>
-                                    <option value="Anfiteatro">Anfiteatro</option>
-                                    <option value="Espaço Aberto">Espaço Aberto</option>
-                                    <option value="Plataforma Virtual">Plataforma Virtual</option>
                                     <option value="Outro">Outro</option>
                                 </select>
                             </div>

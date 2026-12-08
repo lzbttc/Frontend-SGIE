@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectEvento) {
         selectEvento.addEventListener('change', (e) => {
             eventoSelecionadoId = e.target.value || null;
+            atualizarLinkEditarEvento(eventoSelecionadoId);
             if (eventoSelecionadoId) {
                 history.replaceState(null, '', `?evento=${encodeURIComponent(eventoSelecionadoId)}`);
             }
@@ -159,10 +160,19 @@ async function carregarMeusEventos() {
                 `;
             }
         }
+        atualizarLinkEditarEvento(select.value);
         if (window.SGIE_EVENTO_TABS && select.value) window.SGIE_EVENTO_TABS.atualizar(select.value);
     } catch (error) {
         showAlert('mensagem-alerta', 'Erro de conexão com o servidor do SGIE.', 'danger');
     }
+}
+
+function atualizarLinkEditarEvento(eventoId) {
+    const link = document.getElementById('btn-link-editar');
+    if (!link) return;
+    link.href = eventoId
+        ? `../../eventos/editar-evento/index.html?id=${encodeURIComponent(eventoId)}`
+        : '../../eventos/editar-evento/index.html';
 }
 
 async function carregarParticipantes() {
@@ -223,13 +233,16 @@ async function carregarParticipantes() {
         }
 
         if (response.ok) {
-            todosParticipantes = await response.json();
+            const dadosParticipantes = await response.json();
+            todosParticipantes = Array.isArray(dadosParticipantes)
+                ? dadosParticipantes
+                : (Array.isArray(dadosParticipantes.results) ? dadosParticipantes.results : []);
 
             // Atualiza contadores globais do evento
             atualizarContadoresParticipantes(todosParticipantes);
 
             if (contador) {
-                contador.textContent = `${todosParticipantes.length} participante(s) encontrado(s)`;
+                contador.textContent = String(dadosParticipantes.count ?? todosParticipantes.length);
             }
 
             if (!todosParticipantes || todosParticipantes.length === 0) {
@@ -323,7 +336,7 @@ function renderizarParticipantes(participantes) {
 
         const email = p.participante_email || 'E-mail não informado';
         const dataFmt = formatarDataHora(p.data_inscricao);
-        const comprovanteUrl = p.comprovante ? obterUrlComprovanteSegura(p.comprovante) : null;
+        const possuiComprovante = Boolean(p.comprovante);
 
         const badgePresenca = presencaConfirmada
             ? `<span class="badge badge-success" style="font-size: 11px;"><i class="ic ic-check"></i>Credenciado</span>`
@@ -341,7 +354,7 @@ function renderizarParticipantes(participantes) {
                 <div id="detalhes-participante-${p.id}" style="display: none; margin-top: 12px; padding: 12px; background-color: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);">
                     <p class="small" style="margin: 0 0 4px 0;"><strong>Presença / Credenciamento:</strong> ${presencaConfirmada ? 'Presença confirmada' : 'Pendente de credenciamento'}</p>
                     <p class="small" style="margin: 0 0 4px 0;"><strong>Dados adicionais:</strong> ${window.SGIE_DOM.escapeHTML(formatarDadosAdicionais(p.dados_adicionais))}</p>
-                    ${comprovanteUrl ? `<p class="small m-0"><a href="${window.SGIE_DOM.escapeHTML(comprovanteUrl)}" target="_blank" rel="noopener noreferrer">Visualizar comprovante de vínculo</a></p>` : '<p class="small muted m-0">Nenhum comprovante anexado.</p>'}
+                    ${possuiComprovante ? `<p class="small m-0"><a href="#" data-comprovante-inscricao="${window.SGIE_DOM.escapeHTML(p.id)}">Visualizar comprovante de vínculo</a></p>` : '<p class="small muted m-0">Nenhum comprovante anexado.</p>'}
                 </div>
             </div>
 
@@ -354,7 +367,55 @@ function renderizarParticipantes(participantes) {
         `;
 
         lista.appendChild(card);
+
+        const linkComprovante = card.querySelector('[data-comprovante-inscricao]');
+        if (linkComprovante) {
+            linkComprovante.addEventListener('click', (event) => {
+                event.preventDefault();
+                abrirComprovanteVinculo(p.id);
+            });
+        }
     });
+}
+
+async function abrirComprovanteVinculo(inscricaoId) {
+    // Abre a nova aba synchronously from the user gesture, then fills it with
+    // the authenticated response. Never expose the raw /media/ URL.
+    const janela = window.open('about:blank', '_blank');
+    if (janela) janela.opener = null;
+
+    try {
+        const response = await apiFetch(
+            `/inscricoes/${encodeURIComponent(inscricaoId)}/comprovante/`
+        );
+
+        if (!response.ok) {
+            throw new Error(response.status === 404
+                ? 'Comprovante não encontrado ou sem permissão para visualizá-lo.'
+                : 'Não foi possível carregar o comprovante de vínculo.');
+        }
+
+        const arquivoUrl = URL.createObjectURL(await response.blob());
+        if (janela) {
+            janela.location.href = arquivoUrl;
+        } else {
+            const linkDownload = document.createElement('a');
+            linkDownload.href = arquivoUrl;
+            linkDownload.download = 'comprovante-de-vinculo';
+            document.body.appendChild(linkDownload);
+            linkDownload.click();
+            linkDownload.remove();
+        }
+
+        window.setTimeout(() => URL.revokeObjectURL(arquivoUrl), 120000);
+    } catch (error) {
+        if (janela) janela.close();
+        showAlert(
+            'mensagem-alerta',
+            error.message || 'Não foi possível carregar o comprovante de vínculo.',
+            'danger'
+        );
+    }
 }
 
 function alternarDetalhesParticipante(id) {
@@ -382,17 +443,6 @@ function formatarDadosAdicionais(dados) {
         return entradas.map(([campo, valor]) => `${campo}: ${valor}`).join(' · ');
     }
     return String(dados);
-}
-
-function obterUrlComprovanteSegura(comprovante) {
-    if (!comprovante) return null;
-    try {
-        const baseUrl = typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : window.location.origin;
-        const url = new URL(String(comprovante), `${baseUrl}/`);
-        return url.href;
-    } catch {
-        return null;
-    }
 }
 
 function exportarParaCsv() {
