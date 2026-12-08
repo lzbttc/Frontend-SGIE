@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         pix: {
             rotulo: 'PIX',
             api: 'PIX',
-            aviso: 'Ao confirmar, será gerado um código PIX "copia e cola" para você pagar no aplicativo do seu banco.'
+            aviso: 'Ao confirmar, o sistema exibirá o código PIX da cobrança. Confira as instruções antes de usá-lo.'
         },
         cartao: {
             rotulo: 'Cartão de crédito',
@@ -75,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         vencimento: document.getElementById('resumo-vencimento'),
         total: document.getElementById('resumo-total'),
 
+        aceiteTermos: document.getElementById('aceite-termos'),
         botaoPagamento: document.getElementById('btn-ir-pagamento')
     };
 
@@ -197,37 +198,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function criarAviso(titulo, texto) {
-        const aviso = criarElemento('div', { classe: 'pay-method-notice' });
+        const aviso = criarElemento('div', { classe: 'alert alert-info' });
+        const icone = criarElemento('i', { classe: 'ic ic-info' });
+        const corpo = criarElemento('div');
 
-        aviso.appendChild(criarElemento('strong', { texto: titulo }));
-        aviso.appendChild(criarElemento('p', { texto }));
+        corpo.appendChild(criarElemento('strong', { texto: titulo }));
+        corpo.appendChild(criarElemento('p', { classe: 'small m-0', texto }));
+
+        aviso.appendChild(icone);
+        aviso.appendChild(corpo);
 
         return aviso;
     }
 
     function criarCampo(id, rotulo, atributos = {}) {
-        const campo = criarElemento('div', { classe: 'pay-field' });
+        const campo = criarElemento('div', { classe: 'field' });
 
         campo.appendChild(criarElemento('label', {
+            classe: 'label',
             texto: rotulo,
             atributos: { for: id }
         }));
 
         campo.appendChild(criarElemento('input', {
+            classe: 'input',
             atributos: { id, type: 'text', ...atributos }
         }));
 
         return campo;
     }
 
-    function criarBotao(texto, aoClicar) {
+    function criarBotao(texto, aoClicar, variante = 'btn-primary') {
         const botao = criarElemento('button', {
-            classe: 'pay-button-primary',
+            classe: `btn ${variante} btn-sm`,
             texto,
             atributos: { type: 'button' }
         });
 
-        botao.style.marginTop = '12px';
         botao.addEventListener('click', () => aoClicar(botao));
 
         return botao;
@@ -273,6 +280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         elementos.botaoPagamento.disabled = !(
             dadosCarregados &&
             metodoValido &&
+            Boolean(elementos.aceiteTermos?.checked) &&
             !processando &&
             !aguardandoConfirmacao &&
             !finalizado
@@ -286,6 +294,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function definirProcessando(valor) {
         processando = valor;
         document.querySelectorAll('input[name="forma-pag"]').forEach(r => { r.disabled = valor; });
+        if (elementos.aceiteTermos) elementos.aceiteTermos.disabled = valor;
         atualizarBotao();
     }
 
@@ -560,6 +569,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
+    elementos.aceiteTermos?.addEventListener('change', atualizarBotao);
+
     // =========================================
     // COBRANÇA (BACKEND)
     // =========================================
@@ -694,27 +705,72 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         elementos.detalhes.innerHTML = '';
 
-        elementos.detalhes.appendChild(criarAviso(
-            'PIX gerado',
-            'Copie o código abaixo e pague no aplicativo do seu banco. Depois, clique em "Já paguei" para verificar a confirmação.'
+        const card = criarElemento('section', { classe: 'card stack' });
+        const simulado = pagamento.gateway_nome === 'GatewaySimulado';
+
+        card.appendChild(criarAviso(
+            simulado ? 'PIX de teste gerado' : 'PIX gerado',
+            simulado
+                ? 'Este QR Code é apenas uma simulação e não aceita pagamento real. Use-o para conferir a interface.'
+                : 'Copie o código abaixo para pagar no aplicativo do seu banco. Depois, verifique a confirmação.'
         ));
+
+        const qrCode = String(pagamento.qr_code_pix || '').trim();
+
+        // O gerador externo recebe o conteúdo do código. Restrinja-o aos
+        // payloads sintéticos do gateway de teste; códigos reais ficam só no campo local.
+        if (qrCode && simulado) {
+            const qrBox = criarElemento('div', {
+                classe: 'stack',
+                atributos: { style: 'align-items: center; text-align: center; padding: 8px 0;' }
+            });
+            const qrImg = criarElemento('img', {
+                atributos: {
+                    src: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrCode)}`,
+                    alt: 'QR Code PIX de teste',
+                    width: '180',
+                    height: '180',
+                    style: 'display: block; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; padding: 8px;'
+                }
+            });
+            const qrLegenda = criarElemento('p', {
+                classe: 'small muted m-0',
+                texto: 'Imagem de teste para conferir o QR Code; não efetue pagamento real.'
+            });
+
+            qrImg.addEventListener('error', () => {
+                qrBox.replaceChildren(criarElemento('p', {
+                    classe: 'small muted m-0',
+                    texto: 'Imagem do QR Code indisponível. Use o código copia e cola abaixo para testar a interface.'
+                }));
+            });
+
+            qrBox.appendChild(qrImg);
+            qrBox.appendChild(qrLegenda);
+            card.appendChild(qrBox);
+        }
 
         const campo = criarCampo('pix-copia-cola', 'PIX copia e cola', { readonly: '' });
         const entrada = campo.querySelector('input');
 
-        entrada.value = pagamento.qr_code_pix || '';
-        campo.style.marginTop = '12px';
+        entrada.value = qrCode;
+        card.appendChild(campo);
 
-        elementos.detalhes.appendChild(campo);
+        const acoes = criarElemento('div', {
+            classe: 'row',
+            atributos: { style: 'gap: 10px; flex-wrap: wrap;' }
+        });
 
-        elementos.detalhes.appendChild(
-            criarBotao('Copiar código PIX', () => copiarTexto(entrada.value, entrada))
+        acoes.appendChild(
+            criarBotao('Copiar código PIX', () => copiarTexto(entrada.value, entrada), 'btn-secondary')
         );
 
-        elementos.detalhes.appendChild(
-            criarBotao('Já paguei — verificar pagamento', verificarPagamento)
+        acoes.appendChild(
+            criarBotao(simulado ? 'Verificar simulação' : 'Já paguei — verificar pagamento', verificarPagamento, 'btn-primary')
         );
 
+        card.appendChild(acoes);
+        elementos.detalhes.appendChild(card);
         elementos.detalhes.style.display = 'block';
     }
 
@@ -722,16 +778,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         elementos.detalhes.innerHTML = '';
 
-        elementos.detalhes.appendChild(criarAviso(
+        const card = criarElemento('section', { classe: 'card stack' });
+
+        card.appendChild(criarAviso(
             'Boleto gerado',
             'Pague o boleto no seu banco. A confirmação pode levar algum tempo. Depois, clique em "Já paguei" para verificar.'
         ));
+
+        const acoes = criarElemento('div', {
+            classe: 'row',
+            atributos: { style: 'gap: 10px; flex-wrap: wrap;' }
+        });
 
         const endereco = urlSegura(pagamento.url_pagamento);
 
         if (endereco) {
             const link = criarElemento('a', {
-                classe: 'pay-button-primary',
+                classe: 'btn btn-secondary btn-sm',
                 texto: 'Abrir boleto',
                 atributos: {
                     href: endereco,
@@ -740,23 +803,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             });
 
-            link.style.marginTop = '12px';
-            link.style.textDecoration = 'none';
-
-            elementos.detalhes.appendChild(link);
+            acoes.appendChild(link);
         } else {
             const semLink = criarElemento('p', {
+                classe: 'small muted m-0',
                 texto: 'O link do boleto não foi disponibilizado. Consulte Minhas Inscrições mais tarde.'
             });
 
-            semLink.style.marginTop = '12px';
-            elementos.detalhes.appendChild(semLink);
+            card.appendChild(semLink);
         }
 
-        elementos.detalhes.appendChild(
-            criarBotao('Já paguei — verificar pagamento', verificarPagamento)
+        acoes.appendChild(
+            criarBotao('Já paguei — verificar pagamento', verificarPagamento, 'btn-primary')
         );
 
+        card.appendChild(acoes);
+        elementos.detalhes.appendChild(card);
         elementos.detalhes.style.display = 'block';
     }
 
@@ -792,7 +854,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (metodo === 'pix') {
                 exibirInstrucoesPix(pagamento);
-                exibirMensagem('Código PIX gerado. Aguardando o pagamento.', 'info');
+                exibirMensagem(
+                    pagamento.gateway_nome === 'GatewaySimulado'
+                        ? 'Código PIX de teste gerado. Aguardando confirmação simulada.'
+                        : 'Código PIX gerado. Aguardando o pagamento.',
+                    'info'
+                );
                 return;
             }
 
@@ -816,6 +883,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function pagar() {
 
         if (processando || finalizado || !dadosCarregados) return;
+
+        if (!elementos.aceiteTermos?.checked) {
+            exibirMensagem('É necessário aceitar os termos para continuar.');
+            return;
+        }
 
         const metodo = obterMetodoSelecionado();
         const configuracao = METODOS[metodo];
@@ -843,7 +915,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             atualizarTotalDaCobranca(cobrancaAtual);
 
-            const corpo = { metodo: configuracao.api };
+            const corpo = {
+                metodo: configuracao.api,
+                aceite_termos: true
+            };
 
             if (dadosCartao) corpo.dados_cartao = dadosCartao;
 

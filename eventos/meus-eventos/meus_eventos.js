@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const user = getUser();
     podeCriar = window.SGIE_ROLES
         ? window.SGIE_ROLES.podeCriarEvento(user)
-        : Boolean(user && (user.eh_organizador || user.is_organizador || user.acesso_admin || user.superusuario));
+        : Boolean(user && isAuthenticated());
 
     const btnNovo = document.getElementById('btn-novo-evento');
     if (btnNovo && !podeCriar) {

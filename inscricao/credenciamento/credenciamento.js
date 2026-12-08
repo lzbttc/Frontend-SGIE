@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectEvento) {
         selectEvento.addEventListener('change', () => {
             clearAlert('mensagem-alerta');
+            atualizarLinkEditarEvento(selectEvento.value);
             if (selectEvento.value) {
                 history.replaceState(null, '', `?evento=${encodeURIComponent(selectEvento.value)}`);
             }
@@ -124,10 +125,19 @@ async function carregarEventos() {
         } else if (eventos.length === 1) {
             selectEvento.value = eventos[0].id;
         }
+        atualizarLinkEditarEvento(selectEvento.value);
         if (window.SGIE_EVENTO_TABS && selectEvento.value) window.SGIE_EVENTO_TABS.atualizar(selectEvento.value);
     } catch (error) {
         showAlert('mensagem-alerta', 'Erro de conexão ao carregar eventos.', 'danger');
     }
+}
+
+function atualizarLinkEditarEvento(eventoId) {
+    const link = document.getElementById('btn-link-editar');
+    if (!link) return;
+    link.href = eventoId
+        ? `../../eventos/editar-evento/index.html?id=${encodeURIComponent(eventoId)}`
+        : '../../eventos/editar-evento/index.html';
 }
 
 async function realizarBusca(termo) {
